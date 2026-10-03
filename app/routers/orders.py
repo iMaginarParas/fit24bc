@@ -5,8 +5,10 @@ import random
 from datetime import datetime
 from app.models.schemas import OrderCreate, OrderSchema, TrackingStep
 from app.database import MOCK_ORDERS, MOCK_SERVICES, supabase_client
+from app.services.sms_service import sms_service
 
 router = APIRouter(prefix="/orders", tags=["Orders & Bookings"])
+
 
 ORDER_STATUS_FLOW = [
     ("PLACED", "Order Placed", "Your booking request has been confirmed"),
@@ -98,7 +100,26 @@ def create_order(payload: OrderCreate):
             print(f"Supabase create_order error: {e}")
 
     MOCK_ORDERS.insert(0, new_order)
+
+    # Trigger SMS Notification via SMSIndiaHub (non-blocking)
+    try:
+        user_phone = payload.address_snapshot.get("phone") if payload.address_snapshot else None
+        if not user_phone:
+            user_phone = "9876500123"  # Default user phone fallback
+        import asyncio
+        asyncio.create_task(
+            sms_service.send_order_confirmation(
+                user_phone,
+                order_num,
+                payload.pickup_date,
+                payload.pickup_slot
+            )
+        )
+    except Exception as e:
+        print(f"SMS trigger error: {e}")
+
     return new_order
+
 
 @router.get("/{order_id}", response_model=OrderSchema)
 def get_order(order_id: str):
@@ -157,7 +178,23 @@ def advance_order_status(order_id: str):
         if o["id"] == order_id or o.get("order_number") == order_id:
             status_codes = [s[0] for s in ORDER_STATUS_FLOW]
             current_idx = status_codes.index(o["status"]) if o["status"] in status_codes else 0
-            next_idx = min(current_idx + 1, len(status_codes) - 1)
-            o["status"] = status_codes[next_idx]
+            next_status = status_codes[next_idx]
+            o["status"] = next_status
+
+            if next_status == "OUT_FOR_DELIVERY":
+                try:
+                    import asyncio
+                    asyncio.create_task(
+                        sms_service.send_delivery_otp(
+                            phone="9876500123",
+                            order_number=o.get("order_number", order_id),
+                            delivery_otp=o.get("delivery_otp", "4892"),
+                            driver_name=o.get("driver_name", "Ramesh Varma")
+                        )
+                    )
+                except Exception as err:
+                    print(f"Delivery SMS notice: {err}")
+
             return {"success": True, "new_status": o["status"]}
     raise HTTPException(status_code=404, detail="Order not found")
+

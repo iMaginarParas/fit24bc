@@ -17,6 +17,18 @@ class Settings(BaseSettings):
     PORT: int = int(os.getenv("PORT", "8000"))
     DEBUG: bool = os.getenv("DEBUG", "False").lower() in ("true", "1")
 
+    # SMSIndiaHub Configuration (cloud.smsindiahub.in)
+    SMSINDIAHUB_USER: str = os.getenv("SMSINDIAHUB_USER", "")
+    SMSINDIAHUB_PASSWORD: str = os.getenv("SMSINDIAHUB_PASSWORD", "")
+    SMSINDIAHUB_SENDER_ID: str = os.getenv("SMSINDIAHUB_SENDER_ID", "IRONON")
+    SMSINDIAHUB_ROUTE: str = os.getenv("SMSINDIAHUB_ROUTE", "2")  # 2 = Transactional / DND
+    SMSINDIAHUB_PE_ID: Optional[str] = os.getenv("SMSINDIAHUB_PE_ID", None)
+    SMSINDIAHUB_TEMPLATE_ID: Optional[str] = os.getenv("SMSINDIAHUB_TEMPLATE_ID", None)
+    SMSINDIAHUB_BASE_URL: str = os.getenv("SMSINDIAHUB_BASE_URL", "https://cloud.smsindiahub.in")
+
+    # Google Maps API Configuration
+    GOOGLE_MAPS_API_KEY: Optional[str] = os.getenv("GOOGLE_MAPS_API_KEY", "")
+
     class Config:
         env_file = ".env"
         extra = "allow"

@@ -1,17 +1,24 @@
 from fastapi import APIRouter, HTTPException, Depends
-from pydantic import BaseModel
-from typing import Optional
+from pydantic import BaseModel, Field
+from typing import Optional, Dict, Any
 from app.models.schemas import UserProfile
 from app.database import supabase_client
+from app.services.sms_service import sms_service
+from app.services.otp_service import otp_service
+from app.config import settings
 
 router = APIRouter(prefix="/auth", tags=["Authentication & User"])
 
 class PhoneAuthRequest(BaseModel):
-    phone_number: str
+    phone_number: str = Field(..., example="+91 98765 00123")
 
 class VerifyOtpRequest(BaseModel):
+    phone_number: str = Field(..., example="+91 98765 00123")
+    otp: str = Field(..., example="123456")
+
+class TestSmsRequest(BaseModel):
     phone_number: str
-    otp: str
+    message: str
 
 class AuthResponse(BaseModel):
     success: bool
@@ -27,40 +34,128 @@ MOCK_USER = {
     "wallet_balance": 250.00
 }
 
+@router.get("/sms-status")
+def get_sms_status():
+    """
+    Returns the SMSIndiaHub gateway connection status.
+    """
+    return {
+        "provider": "SMSIndiaHub (cloud.smsindiahub.in)",
+        "is_configured": sms_service.is_configured,
+        "sender_id": sms_service.sender_id,
+        "route": sms_service.route,
+        "status": "ready" if sms_service.is_configured else "development_mock_mode",
+        "notice": "Configure SMSINDIAHUB_USER and SMSINDIAHUB_PASSWORD in .env for live SMS delivery." if not sms_service.is_configured else "SMSIndiaHub live gateway connected."
+    }
+
 @router.post("/send-otp")
-def send_otp(payload: PhoneAuthRequest):
-    # In live Supabase, calls supabase.auth.sign_in_with_otp
+async def send_otp(payload: PhoneAuthRequest):
+    """
+    Generates a secure OTP, stores it with 5-min expiry, and delivers it via SMSIndiaHub.
+    """
+    phone = payload.phone_number.strip()
+    if not phone:
+        raise HTTPException(status_code=400, detail="Phone number is required")
+
+    # Cooldown check
+    can_resend, remaining_secs = otp_service.can_resend(phone)
+    if not can_resend:
+        return {
+            "success": False,
+            "message": f"Please wait {remaining_secs} seconds before requesting a new OTP.",
+            "retry_after_seconds": remaining_secs
+        }
+
+    # Generate 6-digit OTP
+    otp = otp_service.generate_otp(phone, length=6)
+
+    # Dispatch via SMSIndiaHub
+    sms_res = await sms_service.send_otp_sms(phone, otp)
+
+    # Forward to Supabase auth if connected
     if supabase_client:
         try:
-            supabase_client.auth.sign_in_with_otp({"phone": payload.phone_number})
+            supabase_client.auth.sign_in_with_otp({"phone": phone})
         except Exception as e:
-            print(f"Supabase send_otp warning: {e}")
-            
-    return {
+            print(f"Supabase auth notice: {e}")
+
+    resp: Dict[str, Any] = {
         "success": True,
-        "message": f"OTP sent successfully to {payload.phone_number}. (Use demo OTP: 1234)",
-        "demo_otp": "1234"
+        "message": f"OTP sent to {phone} via SMSIndiaHub.",
+        "provider": sms_res.get("provider", "SMSIndiaHub"),
+        "expires_in_seconds": otp_service.ttl_seconds
     }
+
+    # Provide dev_otp when in development mode or credentials not configured
+    if settings.DEBUG or not sms_service.is_configured:
+        resp["dev_otp"] = otp
+        resp["demo_fallback"] = "1234 or 123456"
+
+    return resp
 
 @router.post("/verify-otp", response_model=AuthResponse)
 def verify_otp(payload: VerifyOtpRequest):
-    if payload.otp != "1234" and len(payload.otp) != 4 and len(payload.otp) != 6:
-        raise HTTPException(status_code=400, detail="Invalid verification code")
+    """
+    Validates user OTP and logs in / creates account.
+    """
+    phone = payload.phone_number.strip()
+    otp = payload.otp.strip()
+
+    is_valid, msg = otp_service.verify_otp(phone, otp)
+    if not is_valid:
+        raise HTTPException(status_code=400, detail=msg)
+
+    # Supabase profile handling
+    user_id = MOCK_USER["id"]
+    user_name = MOCK_USER["full_name"]
+    user_email = MOCK_USER["email"]
+    wallet = MOCK_USER["wallet_balance"]
+
+    if supabase_client:
+        try:
+            # Check or insert profile in Supabase
+            res = supabase_client.table("profiles").select("*").eq("phone_number", phone).execute()
+            if res.data:
+                profile = res.data[0]
+                user_id = profile.get("id", user_id)
+                user_name = profile.get("full_name", user_name)
+                user_email = profile.get("email", user_email)
+                wallet = float(profile.get("wallet_balance", wallet))
+            else:
+                new_user = {
+                    "phone_number": phone,
+                    "full_name": user_name,
+                    "email": user_email,
+                    "wallet_balance": wallet
+                }
+                insert_res = supabase_client.table("profiles").insert(new_user).execute()
+                if insert_res.data:
+                    user_id = insert_res.data[0].get("id", user_id)
+        except Exception as e:
+            print(f"Supabase profile query notice: {e}")
 
     user_profile = UserProfile(
-        id=MOCK_USER["id"],
-        full_name=MOCK_USER["full_name"],
-        phone_number=payload.phone_number,
-        email=MOCK_USER["email"],
-        wallet_balance=MOCK_USER["wallet_balance"]
+        id=user_id,
+        full_name=user_name,
+        phone_number=phone,
+        email=user_email,
+        wallet_balance=wallet
     )
 
     return {
         "success": True,
-        "token": "iron1_jwt_mock_token_secure_xyz",
+        "token": f"iron1_jwt_auth_token_{user_id}",
         "user": user_profile,
         "message": "Login successful"
     }
+
+@router.post("/test-sms")
+async def test_sms(payload: TestSmsRequest):
+    """
+    Admin/developer test endpoint to trigger an arbitrary SMS via SMSIndiaHub.
+    """
+    res = await sms_service.send_sms(payload.phone_number, payload.message)
+    return res
 
 @router.get("/profile", response_model=UserProfile)
 def get_profile():

@@ -1,7 +1,7 @@
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from app.config import settings
-from app.routers import catalog, orders, addresses, coupons, auth
+from app.routers import catalog, orders, addresses, coupons, auth, maps
 
 app = FastAPI(
     title=settings.APP_NAME,
@@ -26,6 +26,8 @@ app.include_router(orders.router, prefix=settings.API_PREFIX)
 app.include_router(addresses.router, prefix=settings.API_PREFIX)
 app.include_router(coupons.router, prefix=settings.API_PREFIX)
 app.include_router(auth.router, prefix=settings.API_PREFIX)
+app.include_router(maps.router, prefix=settings.API_PREFIX)
+
 
 @app.get("/")
 def root():
