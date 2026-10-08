@@ -34,11 +34,12 @@ def list_orders(user_id: Optional[str] = "demo-user"):
 @router.post("", response_model=OrderSchema)
 def create_order(payload: OrderCreate):
     # Lookup service name
-    service_name = "Steam Press"
-    for s in MOCK_SERVICES:
-        if s["id"] == payload.service_id:
-            service_name = s["name"]
-            break
+    service_name = payload.service_name or "Steam Press"
+    if not payload.service_name:
+        for s in MOCK_SERVICES:
+            if s["id"] == payload.service_id:
+                service_name = s["name"]
+                break
 
     # Calculate or confirm totals
     order_id = f"ord-{uuid.uuid4().hex[:8]}"
@@ -178,6 +179,7 @@ def advance_order_status(order_id: str):
         if o["id"] == order_id or o.get("order_number") == order_id:
             status_codes = [s[0] for s in ORDER_STATUS_FLOW]
             current_idx = status_codes.index(o["status"]) if o["status"] in status_codes else 0
+            next_idx = min(current_idx + 1, len(status_codes) - 1)
             next_status = status_codes[next_idx]
             o["status"] = next_status
 

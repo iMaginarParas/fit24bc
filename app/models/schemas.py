@@ -59,6 +59,7 @@ class OrderItemCreate(BaseModel):
 
 class OrderCreate(BaseModel):
     service_id: str
+    service_name: Optional[str] = None
     items: List[OrderItemCreate]
     pickup_date: str # YYYY-MM-DD
     pickup_slot: str # e.g. "08:00 AM - 10:00 AM"
