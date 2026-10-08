@@ -39,6 +39,14 @@ def root():
         "api_prefix": settings.API_PREFIX
     }
 
+from fastapi.responses import FileResponse
+import os
+
+@app.get("/privacy")
+def privacy_policy():
+    path = os.path.join(os.path.dirname(__file__), "privacy_policy.html")
+    return FileResponse(path, media_type="text/html")
+
 @app.get("/health")
 def health():
     return {"status": "healthy", "service": "IRON 1 Backend"}
