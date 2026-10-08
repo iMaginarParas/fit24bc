@@ -103,36 +103,63 @@ MOCK_CATEGORIES = [
 ]
 
 MOCK_ITEMS = [
-    # Men Steam Press
-    {"id": "m_shirt_press", "name": "Men's Shirt", "category_id": "men", "service_id": "steam_press", "price": 15.0, "original_price": 20.0, "icon": "checkroom", "popular": True, "unit": "piece"},
-    {"id": "m_trouser_press", "name": "Trousers / Chinos", "category_id": "men", "service_id": "steam_press", "price": 18.0, "original_price": 25.0, "icon": "airline_seat_legroom_extra", "popular": True, "unit": "piece"},
-    {"id": "m_tshirt_press", "name": "T-Shirt / Polo", "category_id": "men", "service_id": "steam_press", "price": 12.0, "original_price": 18.0, "icon": "checkroom", "popular": False, "unit": "piece"},
-    {"id": "m_kurta_press", "name": "Kurta / Pyjama", "category_id": "men", "service_id": "steam_press", "price": 25.0, "original_price": 35.0, "icon": "accessibility", "popular": True, "unit": "piece"},
-    {"id": "m_suit_press", "name": "Blazer / Suit (2pc)", "category_id": "men", "service_id": "steam_press", "price": 120.0, "original_price": 160.0, "icon": "badge", "popular": True, "unit": "piece"},
-
-    # Women Steam Press
-    {"id": "w_saree_press", "name": "Saree (Steam Press)", "category_id": "women", "service_id": "steam_press", "price": 60.0, "original_price": 80.0, "icon": "waves", "popular": True, "unit": "piece"},
-    {"id": "w_kurti_press", "name": "Kurti / Tunic", "category_id": "women", "service_id": "steam_press", "price": 18.0, "original_price": 25.0, "icon": "checkroom", "popular": True, "unit": "piece"},
-    {"id": "w_salwar_press", "name": "Salwar Suit (3pc)", "category_id": "women", "service_id": "steam_press", "price": 50.0, "original_price": 70.0, "icon": "accessibility", "popular": True, "unit": "piece"},
-    {"id": "w_dress_press", "name": "Western Dress", "category_id": "women", "service_id": "steam_press", "price": 45.0, "original_price": 60.0, "icon": "checkroom", "popular": False, "unit": "piece"},
-    {"id": "w_lehenga_press", "name": "Heavy Lehenga", "category_id": "women", "service_id": "steam_press", "price": 150.0, "original_price": 200.0, "icon": "flare", "popular": False, "unit": "piece"},
-
-    # Kids
-    {"id": "k_uniform_press", "name": "School Uniform", "category_id": "kids", "service_id": "steam_press", "price": 22.0, "original_price": 30.0, "icon": "school", "popular": True, "unit": "pair"},
-    {"id": "k_dress_press", "name": "Kids Party Wear", "category_id": "kids", "service_id": "steam_press", "price": 25.0, "original_price": 35.0, "icon": "child_friendly", "popular": False, "unit": "piece"},
-
-    # Household
-    {"id": "h_bedsheet_single", "name": "Single Bedsheet", "category_id": "household", "service_id": "steam_press", "price": 30.0, "original_price": 40.0, "icon": "bed", "popular": False, "unit": "piece"},
-    {"id": "h_bedsheet_double", "name": "Double Bedsheet + Covers", "category_id": "household", "service_id": "steam_press", "price": 55.0, "original_price": 75.0, "icon": "hotel", "popular": True, "unit": "set"},
-    {"id": "h_curtain_press", "name": "Window / Door Curtain", "category_id": "household", "service_id": "steam_press", "price": 65.0, "original_price": 85.0, "icon": "curtains", "popular": False, "unit": "panel"},
-
-    # Wash & Steam
-    {"id": "ws_shirt", "name": "Shirt (Wash & Steam)", "category_id": "men", "service_id": "wash_steam", "price": 39.0, "original_price": 50.0, "icon": "local_laundry_service", "popular": True, "unit": "piece"},
-    {"id": "ws_trouser", "name": "Trouser (Wash & Steam)", "category_id": "men", "service_id": "wash_steam", "price": 45.0, "original_price": 55.0, "icon": "local_laundry_service", "popular": True, "unit": "piece"},
+    # 1. STEAM PRESS
+    {"id": "sp_m_shirt", "name": "Men's Shirt", "category_id": "men", "service_id": "steam_press", "price": 15.0, "original_price": 20.0, "icon": "checkroom", "popular": True, "unit": "piece"},
+    {"id": "sp_m_trouser", "name": "Trousers / Chinos", "category_id": "men", "service_id": "steam_press", "price": 18.0, "original_price": 25.0, "icon": "airline_seat_legroom_extra", "popular": True, "unit": "piece"},
+    {"id": "sp_m_tshirt", "name": "T-Shirt / Polo", "category_id": "men", "service_id": "steam_press", "price": 12.0, "original_price": 18.0, "icon": "checkroom", "popular": False, "unit": "piece"},
+    {"id": "sp_m_kurta", "name": "Kurta / Pyjama", "category_id": "men", "service_id": "steam_press", "price": 25.0, "original_price": 35.0, "icon": "accessibility", "popular": True, "unit": "piece"},
+    {"id": "sp_m_suit", "name": "Blazer / Suit (2pc)", "category_id": "men", "service_id": "steam_press", "price": 120.0, "original_price": 160.0, "icon": "badge", "popular": True, "unit": "piece"},
+    {"id": "sp_m_jeans", "name": "Denim Jeans", "category_id": "men", "service_id": "steam_press", "price": 18.0, "original_price": 24.0, "icon": "airline_seat_legroom_extra", "popular": False, "unit": "piece"},
     
-    # Dry Clean
-    {"id": "dc_blazer", "name": "Men's Blazer (Dry Clean)", "category_id": "men", "service_id": "dry_cleaning", "price": 219.0, "original_price": 280.0, "icon": "dry_cleaning", "popular": True, "unit": "piece"},
-    {"id": "dc_saree_silk", "name": "Silk Saree (Dry Clean)", "category_id": "women", "service_id": "dry_cleaning", "price": 199.0, "original_price": 250.0, "icon": "dry_cleaning", "popular": True, "unit": "piece"}
+    {"id": "sp_w_saree", "name": "Saree (Steam Press)", "category_id": "women", "service_id": "steam_press", "price": 60.0, "original_price": 80.0, "icon": "waves", "popular": True, "unit": "piece"},
+    {"id": "sp_w_kurti", "name": "Kurti / Tunic", "category_id": "women", "service_id": "steam_press", "price": 18.0, "original_price": 25.0, "icon": "checkroom", "popular": True, "unit": "piece"},
+    {"id": "sp_w_salwar", "name": "Salwar Suit (3pc)", "category_id": "women", "service_id": "steam_press", "price": 50.0, "original_price": 70.0, "icon": "accessibility", "popular": True, "unit": "piece"},
+    {"id": "sp_w_dress", "name": "Western Dress", "category_id": "women", "service_id": "steam_press", "price": 45.0, "original_price": 60.0, "icon": "checkroom", "popular": False, "unit": "piece"},
+    {"id": "sp_w_lehenga", "name": "Lehenga (Steam Press)", "category_id": "women", "service_id": "steam_press", "price": 150.0, "original_price": 200.0, "icon": "flare", "popular": False, "unit": "piece"},
+    
+    {"id": "sp_k_uniform", "name": "School Uniform", "category_id": "kids", "service_id": "steam_press", "price": 22.0, "original_price": 30.0, "icon": "school", "popular": True, "unit": "pair"},
+    {"id": "sp_k_party", "name": "Kids Party Wear", "category_id": "kids", "service_id": "steam_press", "price": 25.0, "original_price": 35.0, "icon": "child_friendly", "popular": False, "unit": "piece"},
+    {"id": "sp_k_casual", "name": "Kids Casual Set", "category_id": "kids", "service_id": "steam_press", "price": 18.0, "original_price": 24.0, "icon": "checkroom", "popular": False, "unit": "piece"},
+    
+    {"id": "sp_h_bedsheet_s", "name": "Single Bedsheet", "category_id": "household", "service_id": "steam_press", "price": 30.0, "original_price": 40.0, "icon": "bed", "popular": False, "unit": "piece"},
+    {"id": "sp_h_bedsheet_d", "name": "Double Bedsheet + Covers", "category_id": "household", "service_id": "steam_press", "price": 55.0, "original_price": 75.0, "icon": "hotel", "popular": True, "unit": "set"},
+    {"id": "sp_h_curtain", "name": "Window Curtain (Panel)", "category_id": "household", "service_id": "steam_press", "price": 65.0, "original_price": 85.0, "icon": "curtains", "popular": False, "unit": "panel"},
+    {"id": "sp_h_towel", "name": "Bath Towel (Large)", "category_id": "household", "service_id": "steam_press", "price": 20.0, "original_price": 28.0, "icon": "dry", "popular": False, "unit": "piece"},
+    
+    {"id": "sp_hv_sweater", "name": "Woolen Sweater / Cardigan", "category_id": "heavy", "service_id": "steam_press", "price": 40.0, "original_price": 55.0, "icon": "ac_unit", "popular": True, "unit": "piece"},
+    {"id": "sp_hv_coat", "name": "Overcoat / Trench Coat", "category_id": "heavy", "service_id": "steam_press", "price": 130.0, "original_price": 170.0, "icon": "badge", "popular": False, "unit": "piece"},
+    {"id": "sp_hv_shawl", "name": "Pashmina / Woolen Shawl", "category_id": "heavy", "service_id": "steam_press", "price": 50.0, "original_price": 70.0, "icon": "waves", "popular": True, "unit": "piece"},
+
+    # 2. WASH & STEAM
+    {"id": "ws_m_shirt", "name": "Men's Shirt (Wash & Steam)", "category_id": "men", "service_id": "wash_steam", "price": 39.0, "original_price": 50.0, "icon": "checkroom", "popular": True, "unit": "piece"},
+    {"id": "ws_m_trouser", "name": "Trousers (Wash & Steam)", "category_id": "men", "service_id": "wash_steam", "price": 45.0, "original_price": 55.0, "icon": "airline_seat_legroom_extra", "popular": True, "unit": "piece"},
+    {"id": "ws_w_saree", "name": "Cotton Saree (Wash & Steam)", "category_id": "women", "service_id": "wash_steam", "price": 99.0, "original_price": 130.0, "icon": "waves", "popular": True, "unit": "piece"},
+    {"id": "ws_w_kurti", "name": "Kurti (Wash & Steam)", "category_id": "women", "service_id": "wash_steam", "price": 45.0, "original_price": 60.0, "icon": "checkroom", "popular": True, "unit": "piece"},
+    {"id": "ws_k_uniform", "name": "School Uniform (Wash & Steam)", "category_id": "kids", "service_id": "wash_steam", "price": 42.0, "original_price": 55.0, "icon": "school", "popular": True, "unit": "piece"},
+    {"id": "ws_h_bedsheet", "name": "Double Bedsheet + Covers", "category_id": "household", "service_id": "wash_steam", "price": 119.0, "original_price": 150.0, "icon": "hotel", "popular": True, "unit": "set"},
+    {"id": "ws_hv_pullover", "name": "Woolen Pullover (Wash & Steam)", "category_id": "heavy", "service_id": "wash_steam", "price": 89.0, "original_price": 110.0, "icon": "ac_unit", "popular": False, "unit": "piece"},
+
+    # 3. DRY CLEAN
+    {"id": "dc_m_blazer", "name": "Men's Blazer (Dry Clean)", "category_id": "men", "service_id": "dry_cleaning", "price": 219.0, "original_price": 280.0, "icon": "badge", "popular": True, "unit": "piece"},
+    {"id": "dc_m_suit3", "name": "Suit (3pc Complete)", "category_id": "men", "service_id": "dry_cleaning", "price": 329.0, "original_price": 420.0, "icon": "badge", "popular": True, "unit": "piece"},
+    {"id": "dc_w_saree", "name": "Silk / Zari Saree (Dry Clean)", "category_id": "women", "service_id": "dry_cleaning", "price": 199.0, "original_price": 250.0, "icon": "waves", "popular": True, "unit": "piece"},
+    {"id": "dc_w_lehenga", "name": "Bridal Heavy Lehenga", "category_id": "women", "service_id": "dry_cleaning", "price": 499.0, "original_price": 700.0, "icon": "flare", "popular": True, "unit": "piece"},
+    {"id": "dc_h_quilt_s", "name": "Single Quilt / Comforter", "category_id": "household", "service_id": "dry_cleaning", "price": 249.0, "original_price": 320.0, "icon": "hotel", "popular": True, "unit": "piece"},
+    {"id": "dc_hv_cashmere", "name": "Pure Cashmere Overcoat", "category_id": "heavy", "service_id": "dry_cleaning", "price": 349.0, "original_price": 480.0, "icon": "ac_unit", "popular": True, "unit": "piece"},
+
+    # 4. WASH & FOLD
+    {"id": "wf_m_bundle", "name": "Daily Wear Clothes (Per kg)", "category_id": "men", "service_id": "wash_fold", "price": 49.0, "original_price": 65.0, "icon": "inventory_2", "popular": True, "unit": "kg"},
+    {"id": "wf_w_daily", "name": "Women Daily Wear (Per kg)", "category_id": "women", "service_id": "wash_fold", "price": 49.0, "original_price": 65.0, "icon": "inventory_2", "popular": True, "unit": "kg"},
+    {"id": "wf_h_linens", "name": "Bedsheets & Towels (Per kg)", "category_id": "household", "service_id": "wash_fold", "price": 59.0, "original_price": 75.0, "icon": "bed", "popular": True, "unit": "kg"},
+
+    # 5. EXPRESS IRON
+    {"id": "ex_m_shirt", "name": "Express Shirt Steam Press", "category_id": "men", "service_id": "express_iron", "price": 28.0, "original_price": 38.0, "icon": "bolt", "popular": True, "unit": "piece"},
+    {"id": "ex_w_saree", "name": "Express Saree Steam Press", "category_id": "women", "service_id": "express_iron", "price": 95.0, "original_price": 130.0, "icon": "bolt", "popular": True, "unit": "piece"},
+    {"id": "ex_m_suit", "name": "Express Blazer / Suit 2pc", "category_id": "men", "service_id": "express_iron", "price": 180.0, "original_price": 240.0, "icon": "bolt", "popular": True, "unit": "piece"},
+
+    # 6. SHOE & BAG SPA
+    {"id": "sb_m_leather", "name": "Formal Leather Shoes Spa", "category_id": "men", "service_id": "shoe_care", "price": 299.0, "original_price": 399.0, "icon": "roller_skating", "popular": True, "unit": "pair"},
+    {"id": "sb_w_handbag", "name": "Luxury Leather Handbag Spa", "category_id": "women", "service_id": "shoe_care", "price": 499.0, "original_price": 650.0, "icon": "shopping_bag", "popular": True, "unit": "piece"}
 ]
 
 MOCK_COUPONS = [
@@ -194,10 +221,23 @@ MOCK_ADDRESSES = [
         "latitude": 17.4474,
         "longitude": 78.3762,
         "is_default": False
+    },
+    {
+        "id": "addr-3",
+        "user_id": "demo-user",
+        "label": "Parents' Home",
+        "flat_no": "Villa 18, Palm Meadows",
+        "street_address": "Road No. 36, Jubilee Hills",
+        "landmark": "Near Jubilee Hills Metro Station",
+        "city": "Hyderabad",
+        "pincode": "500033",
+        "latitude": 17.4312,
+        "longitude": 78.4068,
+        "is_default": False
     }
 ]
 
-# Initial demo order
+# Initial demo orders
 MOCK_ORDERS = [
     {
         "id": "ord-1001",
@@ -223,12 +263,73 @@ MOCK_ORDERS = [
         "delivery_otp": "7193",
         "driver_name": "Ramesh Kumar",
         "driver_phone": "+91 98765 43210",
-        "created_at": "2026-10-03T11:30:00Z",
+        "created_at": "2026-10-07T11:30:00Z",
         "items": [
-            {"item_id": "m_shirt_press", "item_name": "Men's Shirt", "quantity": 4, "unit_price": 15.0, "total_price": 60.0},
-            {"item_id": "m_trouser_press", "item_name": "Trousers / Chinos", "quantity": 3, "unit_price": 18.0, "total_price": 54.0},
-            {"item_id": "w_saree_press", "item_name": "Saree (Steam Press)", "quantity": 1, "unit_price": 60.0, "total_price": 60.0},
-            {"item_id": "m_kurta_press", "item_name": "Kurta / Pyjama", "quantity": 1, "unit_price": 25.0, "total_price": 25.0}
+            {"item_id": "sp_m_shirt", "item_name": "Men's Shirt", "quantity": 4, "unit_price": 15.0, "total_price": 60.0},
+            {"item_id": "sp_m_trouser", "item_name": "Trousers / Chinos", "quantity": 3, "unit_price": 18.0, "total_price": 54.0},
+            {"item_id": "sp_w_saree", "item_name": "Saree (Steam Press)", "quantity": 1, "unit_price": 60.0, "total_price": 60.0}
+        ]
+    },
+    {
+        "id": "ord-1002",
+        "order_number": "IRN-7421",
+        "user_id": "demo-user",
+        "service_id": "wash_steam",
+        "service_name": "Wash & Steam Iron",
+        "status": "DELIVERED",
+        "pickup_date": "3 Oct 2026",
+        "pickup_slot": "02:00 PM - 04:00 PM",
+        "delivery_date": "5 Oct 2026",
+        "delivery_slot": "05:00 PM - 07:00 PM",
+        "delivery_speed": "REGULAR",
+        "address_snapshot": MOCK_ADDRESSES[0],
+        "special_instructions": "Use hypoallergenic detergent.",
+        "subtotal": 349.0,
+        "discount": 0.0,
+        "delivery_fee": 0.0,
+        "total_amount": 349.0,
+        "coupon_code": None,
+        "payment_method": "Paid Online (UPI)",
+        "payment_status": "COMPLETED",
+        "delivery_otp": "8204",
+        "driver_name": "Suresh Rao",
+        "driver_phone": "+91 98111 22334",
+        "created_at": "2026-10-03T14:00:00Z",
+        "items": [
+            {"item_id": "ws_m_shirt", "item_name": "Men's Shirt (Wash & Steam)", "quantity": 3, "unit_price": 39.0, "total_price": 117.0},
+            {"item_id": "ws_w_saree", "item_name": "Cotton Saree (Wash & Steam)", "quantity": 1, "unit_price": 99.0, "total_price": 99.0},
+            {"item_id": "ws_h_bedsheet", "item_name": "Double Bedsheet + Covers", "quantity": 1, "unit_price": 119.0, "total_price": 119.0}
+        ]
+    },
+    {
+        "id": "ord-1003",
+        "order_number": "IRN-6510",
+        "user_id": "demo-user",
+        "service_id": "dry_cleaning",
+        "service_name": "Premium Dry Clean",
+        "status": "DELIVERED",
+        "pickup_date": "28 Sep 2026",
+        "pickup_slot": "10:00 AM - 12:00 PM",
+        "delivery_date": "1 Oct 2026",
+        "delivery_slot": "04:00 PM - 06:00 PM",
+        "delivery_speed": "REGULAR",
+        "address_snapshot": MOCK_ADDRESSES[1],
+        "special_instructions": "Handle silk saree with utmost care.",
+        "subtotal": 418.0,
+        "discount": 50.0,
+        "delivery_fee": 0.0,
+        "total_amount": 368.0,
+        "coupon_code": "IRON1FREE",
+        "payment_method": "Paid Online (GPay)",
+        "payment_status": "COMPLETED",
+        "delivery_otp": "5198",
+        "driver_name": "Vikram Singh",
+        "driver_phone": "+91 99887 66554",
+        "created_at": "2026-09-28T10:00:00Z",
+        "items": [
+            {"item_id": "dc_m_blazer", "item_name": "Men's Blazer (Dry Clean)", "quantity": 1, "unit_price": 219.0, "total_price": 219.0},
+            {"item_id": "dc_w_saree", "item_name": "Silk / Zari Saree (Dry Clean)", "quantity": 1, "unit_price": 199.0, "total_price": 199.0}
         ]
     }
 ]
+

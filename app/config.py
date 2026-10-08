@@ -20,6 +20,7 @@ class Settings(BaseSettings):
     # SMSIndiaHub Configuration (cloud.smsindiahub.in)
     SMSINDIAHUB_USER: str = os.getenv("SMSINDIAHUB_USER", "")
     SMSINDIAHUB_PASSWORD: str = os.getenv("SMSINDIAHUB_PASSWORD", "")
+    SMSINDIAHUB_API_KEY: str = os.getenv("SMSINDIAHUB_API_KEY", "")
     SMSINDIAHUB_SENDER_ID: str = os.getenv("SMSINDIAHUB_SENDER_ID", "IRONON")
     SMSINDIAHUB_ROUTE: str = os.getenv("SMSINDIAHUB_ROUTE", "2")  # 2 = Transactional / DND
     SMSINDIAHUB_PE_ID: Optional[str] = os.getenv("SMSINDIAHUB_PE_ID", None)

@@ -15,6 +15,7 @@ class SMSIndiaHubService:
         self.base_url = settings.SMSINDIAHUB_BASE_URL.rstrip("/")
         self.user = settings.SMSINDIAHUB_USER.strip()
         self.password = settings.SMSINDIAHUB_PASSWORD.strip()
+        self.api_key = settings.SMSINDIAHUB_API_KEY.strip()
         self.sender_id = settings.SMSINDIAHUB_SENDER_ID.strip()
         self.route = settings.SMSINDIAHUB_ROUTE.strip() or "2"
         self.pe_id = settings.SMSINDIAHUB_PE_ID
@@ -23,7 +24,7 @@ class SMSIndiaHubService:
     @property
     def is_configured(self) -> bool:
         """Check if SMSIndiaHub credentials have been provided."""
-        return bool(self.user and self.password)
+        return bool((self.user and self.password) or self.api_key)
 
     def normalize_phone(self, phone: str) -> str:
         """
@@ -82,6 +83,8 @@ class SMSIndiaHubService:
                 }
             ]
         }
+        if self.api_key:
+            payload["Account"]["APIKey"] = self.api_key
 
         # Include DLT parameters if configured
         if self.pe_id:
@@ -136,6 +139,8 @@ class SMSIndiaHubService:
             "fl": "0",
             "gwid": self.route
         }
+        if self.api_key:
+            params["APIKey"] = self.api_key
         if self.pe_id:
             params["peid"] = self.pe_id
         if self.template_id:
