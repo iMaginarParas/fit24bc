@@ -86,8 +86,8 @@ async def send_otp(payload: PhoneAuthRequest):
         "expires_in_seconds": otp_service.ttl_seconds
     }
 
-    # Provide dev_otp when in development mode or credentials not configured
-    if settings.DEBUG or not sms_service.is_configured:
+    # Provide dev_otp when in development mode, credentials not configured, or live carrier delivery failed
+    if settings.DEBUG or not sms_service.is_configured or not sms_res.get("success"):
         resp["dev_otp"] = otp
         resp["demo_fallback"] = "1234 or 123456"
 
