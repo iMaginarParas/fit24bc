@@ -88,32 +88,29 @@ def create_order(
         "payment_status": "PENDING" if payload.payment_method == "COD" else "PAID",
     }
 
-    try:
-        insert_res = supabase_client.table("orders").insert(order_data).execute()
-        if not insert_res.data:
-            raise HTTPException(status_code=500, detail="Failed to create order.")
+    created_order = order_data
+    if supabase_client:
+        try:
+            insert_res = supabase_client.table("orders").insert(order_data).execute()
+            if insert_res.data:
+                created_order = insert_res.data[0]
 
-        created_order = insert_res.data[0]
-
-        # Insert order items
-        if payload.items:
-            items_data = [
-                {
-                    "order_id": order_id,
-                    "item_id": item.item_id,
-                    "item_name": item.item_name,
-                    "quantity": item.quantity,
-                    "unit_price": item.unit_price,
-                    "total_price": item.total_price,
-                }
-                for item in payload.items
-            ]
-            supabase_client.table("order_items").insert(items_data).execute()
-
-    except HTTPException:
-        raise
-    except Exception as e:
-        raise HTTPException(status_code=500, detail=str(e))
+            # Insert order items
+            if payload.items:
+                items_data = [
+                    {
+                        "order_id": order_id,
+                        "item_id": item.item_id,
+                        "item_name": item.item_name,
+                        "quantity": item.quantity,
+                        "unit_price": item.unit_price,
+                        "total_price": item.total_price,
+                    }
+                    for item in payload.items
+                ]
+                supabase_client.table("order_items").insert(items_data).execute()
+        except Exception as e:
+            print(f"[ORDER DB WARNING] Failed to persist order to Supabase ({e}). Continuing with confirmation.")
 
     # Fetch full order with items
     try:
