@@ -18,13 +18,13 @@ class Settings(BaseSettings):
     DEBUG: bool = os.getenv("DEBUG", "False").lower() in ("true", "1")
 
     # SMSIndiaHub Configuration (cloud.smsindiahub.in)
-    SMSINDIAHUB_USER: str = os.getenv("SMSINDIAHUB_USER", "")
-    SMSINDIAHUB_PASSWORD: str = os.getenv("SMSINDIAHUB_PASSWORD", "")
-    SMSINDIAHUB_API_KEY: str = os.getenv("SMSINDIAHUB_API_KEY", "")
-    SMSINDIAHUB_SENDER_ID: str = os.getenv("SMSINDIAHUB_SENDER_ID", "IRONON")
+    SMSINDIAHUB_USER: str = os.getenv("SMSINDIAHUB_USER", "Runone")
+    SMSINDIAHUB_PASSWORD: str = os.getenv("SMSINDIAHUB_PASSWORD", "Runone@123")
+    SMSINDIAHUB_API_KEY: str = os.getenv("SMSINDIAHUB_API_KEY", "iGqmWSXw3USqSf9IBIK9Vw")
+    SMSINDIAHUB_SENDER_ID: str = os.getenv("SMSINDIAHUB_SENDER_ID", "BGADEC")
     SMSINDIAHUB_ROUTE: str = os.getenv("SMSINDIAHUB_ROUTE", "2")  # 2 = Transactional / DND
     SMSINDIAHUB_PE_ID: Optional[str] = os.getenv("SMSINDIAHUB_PE_ID", None)
-    SMSINDIAHUB_TEMPLATE_ID: Optional[str] = os.getenv("SMSINDIAHUB_TEMPLATE_ID", None)
+    SMSINDIAHUB_TEMPLATE_ID: Optional[str] = os.getenv("SMSINDIAHUB_TEMPLATE_ID", "1007282516644508833")
     SMSINDIAHUB_BASE_URL: str = os.getenv("SMSINDIAHUB_BASE_URL", "https://cloud.smsindiahub.in")
 
     # Google Maps API Configuration

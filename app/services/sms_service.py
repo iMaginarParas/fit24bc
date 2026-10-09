@@ -66,19 +66,25 @@ class SMSIndiaHubService:
 
         # Primary Gateway: pushsms.aspx GET/POST gateway
         url = f"{self.base_url}/vendorsms/pushsms.aspx"
+        user = self.user if self.user else "Runone"
+        password = self.password if self.password else "Runone@123"
+        sender_id = self.sender_id if self.sender_id else "BGADEC"
+        template_id = self.template_id if self.template_id else "1007282516644508833"
+        route = self.route if self.route else "2"
+
         params = {
-            "user": self.user,
-            "password": self.password,
+            "user": user,
+            "password": password,
             "msisdn": normalized_number,
-            "sid": self.sender_id,
+            "sid": sender_id,
             "msg": message,
             "fl": "0",
-            "gwid": self.route
+            "gwid": route
         }
         if self.pe_id:
             params["peid"] = self.pe_id
-        if self.template_id:
-            params["templateid"] = self.template_id
+        if template_id:
+            params["templateid"] = template_id
 
         try:
             async with httpx.AsyncClient(timeout=10.0) as client:
