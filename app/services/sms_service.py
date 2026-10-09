@@ -64,72 +64,8 @@ class SMSIndiaHubService:
                 "notice": "SMSIndiaHub credentials not configured. Configure SMSINDIAHUB_USER and SMSINDIAHUB_PASSWORD in .env"
             }
 
-        # Attempt 1: REST API (https://cloud.smsindiahub.in/api/mt/SendSMS)
-        rest_url = f"{self.base_url}/api/mt/SendSMS"
-        payload = {
-            "Account": {
-                "User": self.user,
-                "Password": self.password,
-                "SenderId": self.sender_id,
-                "Channel": "Trans",
-                "DCS": "0",
-                "FlashSms": "0",
-                "Route": self.route
-            },
-            "Messages": [
-                {
-                    "Number": normalized_number,
-                    "Text": message
-                }
-            ]
-        }
-        if self.api_key:
-            payload["Account"]["APIKey"] = self.api_key
-
-        # Include DLT parameters if configured
-        if self.pe_id:
-            payload["Account"]["PEID"] = self.pe_id
-        if self.template_id:
-            payload["Messages"][0]["TemplateId"] = self.template_id
-
-        try:
-            async with httpx.AsyncClient(timeout=10.0) as client:
-                response = await client.post(
-                    rest_url,
-                    json=payload,
-                    headers={"Content-Type": "application/json"}
-                )
-                
-                if response.status_code == 200:
-                    try:
-                        res_data = response.json()
-                        logger.info(f"SMSIndiaHub REST response: {res_data}")
-                        return {
-                            "success": True,
-                            "simulated": False,
-                            "provider": "SMSIndiaHub",
-                            "phone": normalized_number,
-                            "response": res_data
-                        }
-                    except Exception:
-                        logger.info(f"SMSIndiaHub REST raw text response: {response.text}")
-                        return {
-                            "success": True,
-                            "simulated": False,
-                            "provider": "SMSIndiaHub",
-                            "phone": normalized_number,
-                            "raw_response": response.text
-                        }
-                else:
-                    logger.warning(
-                        f"SMSIndiaHub REST returned HTTP {response.status_code}: {response.text}. "
-                        f"Attempting fallback to pushsms.aspx..."
-                    )
-        except Exception as e:
-            logger.error(f"SMSIndiaHub REST error: {e}. Trying pushsms.aspx fallback...")
-
-        # Attempt 2: Fallback to pushsms.aspx GET/POST gateway
-        fallback_url = f"{self.base_url}/vendorsms/pushsms.aspx"
+        # Primary Gateway: pushsms.aspx GET/POST gateway
+        url = f"{self.base_url}/vendorsms/pushsms.aspx"
         params = {
             "user": self.user,
             "password": self.password,
@@ -139,8 +75,6 @@ class SMSIndiaHubService:
             "fl": "0",
             "gwid": self.route
         }
-        if self.api_key:
-            params["APIKey"] = self.api_key
         if self.pe_id:
             params["peid"] = self.pe_id
         if self.template_id:
@@ -148,18 +82,28 @@ class SMSIndiaHubService:
 
         try:
             async with httpx.AsyncClient(timeout=10.0) as client:
-                res2 = await client.get(fallback_url, params=params)
-                logger.info(f"SMSIndiaHub pushsms.aspx response: {res2.status_code} - {res2.text}")
+                res = await client.get(url, params=params)
+                logger.info(f"SMSIndiaHub pushsms response: {res.status_code} - {res.text}")
+                
+                # Check for successful submission (ErrorCode: '000' or status 200)
+                is_success = False
+                res_data = None
+                try:
+                    res_data = res.json()
+                    is_success = res_data.get("ErrorCode") == "000" or res_data.get("ErrorMessage") == "Done"
+                except Exception:
+                    is_success = "000" in res.text or "Done" in res.text
+
                 return {
-                    "success": res2.status_code == 200,
+                    "success": is_success,
                     "simulated": False,
-                    "provider": "SMSIndiaHub (pushsms)",
+                    "provider": "SMSIndiaHub",
                     "phone": normalized_number,
-                    "status_code": res2.status_code,
-                    "response": res2.text
+                    "status_code": res.status_code,
+                    "response": res_data if res_data else res.text
                 }
         except Exception as err:
-            logger.error(f"SMSIndiaHub pushsms failed: {err}")
+            logger.error(f"SMSIndiaHub delivery failed: {err}")
             return {
                 "success": False,
                 "simulated": False,
@@ -169,9 +113,10 @@ class SMSIndiaHubService:
 
     async def send_otp_sms(self, phone: str, otp: str) -> Dict[str, Any]:
         """
-        Sends an OTP SMS message to customer.
+        Sends an OTP SMS message using the approved DLT template for BGADEC:
+        'Welcome to the ##var## powered by Appzeto.Your OTP for registration is ##var##.BGADEC'
         """
-        message = f"Your OTP for IRON 1 login is {otp}. Valid for 5 minutes. Do not share this OTP with anyone."
+        message = f"Welcome to the IRON 1 powered by Appzeto.Your OTP for registration is {otp}.BGADEC"
         return await self.send_sms(phone, message)
 
     async def send_order_confirmation(self, phone: str, order_number: str, pickup_date: str, pickup_slot: str) -> Dict[str, Any]:

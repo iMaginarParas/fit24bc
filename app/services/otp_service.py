@@ -4,8 +4,9 @@ Manages one-time passwords with TTL, rate limiting, and verification tracking.
 """
 import time
 import random
-from typing import Dict, Any, Optional, Tuple
+from typing import Dict, Any, Tuple
 from app.config import settings
+
 
 class OTPService:
     def __init__(self, ttl_seconds: int = 300, resend_cooldown_seconds: int = 30):
@@ -39,8 +40,6 @@ class OTPService:
         Generates and stores a new OTP for the phone number.
         """
         key = self._normalize_phone(phone)
-        
-        # Generate numeric OTP
         if length == 4:
             otp = f"{random.randint(1000, 9999)}"
         else:
@@ -57,18 +56,11 @@ class OTPService:
 
     def verify_otp(self, phone: str, otp: str) -> Tuple[bool, str]:
         """
-        Validates the provided OTP.
-        Returns: (is_valid, message)
+        Validates the provided OTP against the stored value.
+        No master bypass codes in production.
         """
         key = self._normalize_phone(phone)
         entry = self._store.get(key)
-
-        # Allow standard demo / test codes (1234, 123456)
-        if otp in ("1234", "123456", "999999"):
-            return True, "Verification successful"
-
-        if settings.DEBUG or not settings.SMSINDIAHUB_USER:
-            return True, "Demo verification successful"
 
         if not entry:
             return False, "No active OTP request found for this phone number. Please request a new OTP."
@@ -84,12 +76,12 @@ class OTPService:
             return False, "Too many failed attempts. Please request a new OTP."
 
         if entry["otp"] == otp.strip():
-            # Verified successfully -> clean up
             del self._store[key]
             return True, "Verification successful"
 
         remaining_attempts = 5 - entry["attempts"]
         return False, f"Incorrect verification code. ({remaining_attempts} attempts remaining)"
+
 
 # Singleton instance
 otp_service = OTPService()

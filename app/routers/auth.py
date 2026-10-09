@@ -1,4 +1,4 @@
-from fastapi import APIRouter, HTTPException, Depends
+from fastapi import APIRouter, HTTPException, Depends, Header
 from pydantic import BaseModel, Field
 from typing import Optional, Dict, Any
 from app.models.schemas import UserProfile
@@ -6,19 +6,24 @@ from app.database import supabase_client
 from app.services.sms_service import sms_service
 from app.services.otp_service import otp_service
 from app.config import settings
+import uuid
 
 router = APIRouter(prefix="/auth", tags=["Authentication & User"])
+
 
 class PhoneAuthRequest(BaseModel):
     phone_number: str = Field(..., example="+91 98765 00123")
 
+
 class VerifyOtpRequest(BaseModel):
     phone_number: str = Field(..., example="+91 98765 00123")
-    otp: str = Field(..., example="123456")
+    otp: str = Field(..., example="482910")
+
 
 class TestSmsRequest(BaseModel):
     phone_number: str
     message: str
+
 
 class AuthResponse(BaseModel):
     success: bool
@@ -26,13 +31,6 @@ class AuthResponse(BaseModel):
     user: UserProfile
     message: str
 
-MOCK_USER = {
-    "id": "usr-8891-iron1",
-    "full_name": "Arjun Sharma",
-    "phone_number": "+91 98765 00123",
-    "email": "arjun.sharma@example.com",
-    "wallet_balance": 250.00
-}
 
 @router.get("/sms-status")
 def get_sms_status():
@@ -44,9 +42,10 @@ def get_sms_status():
         "is_configured": sms_service.is_configured,
         "sender_id": sms_service.sender_id,
         "route": sms_service.route,
-        "status": "ready" if sms_service.is_configured else "development_mock_mode",
+        "status": "ready" if sms_service.is_configured else "not_configured",
         "notice": "Configure SMSINDIAHUB_USER and SMSINDIAHUB_PASSWORD in .env for live SMS delivery." if not sms_service.is_configured else "SMSIndiaHub live gateway connected."
     }
+
 
 @router.post("/send-otp")
 async def send_otp(payload: PhoneAuthRequest):
@@ -72,31 +71,21 @@ async def send_otp(payload: PhoneAuthRequest):
     # Dispatch via SMSIndiaHub
     sms_res = await sms_service.send_otp_sms(phone, otp)
 
-    # Forward to Supabase auth if connected
-    if supabase_client:
-        try:
-            supabase_client.auth.sign_in_with_otp({"phone": phone})
-        except Exception as e:
-            print(f"Supabase auth notice: {e}")
+    if not sms_res.get("success"):
+        raise HTTPException(status_code=503, detail="Failed to deliver OTP. Please try again.")
 
-    resp: Dict[str, Any] = {
+    return {
         "success": True,
-        "message": f"OTP sent to {phone} via SMSIndiaHub.",
+        "message": f"OTP sent to {phone}.",
         "provider": sms_res.get("provider", "SMSIndiaHub"),
         "expires_in_seconds": otp_service.ttl_seconds
     }
 
-    # Provide dev_otp when in development mode, credentials not configured, or live carrier delivery failed
-    if settings.DEBUG or not sms_service.is_configured or not sms_res.get("success"):
-        resp["dev_otp"] = otp
-        resp["demo_fallback"] = "1234 or 123456"
-
-    return resp
 
 @router.post("/verify-otp", response_model=AuthResponse)
 def verify_otp(payload: VerifyOtpRequest):
     """
-    Validates user OTP and logs in / creates account.
+    Validates user OTP and logs in / creates account in Supabase.
     """
     phone = payload.phone_number.strip()
     otp = payload.otp.strip()
@@ -105,34 +94,41 @@ def verify_otp(payload: VerifyOtpRequest):
     if not is_valid:
         raise HTTPException(status_code=400, detail=msg)
 
-    # Supabase profile handling
-    user_id = MOCK_USER["id"]
-    user_name = MOCK_USER["full_name"]
-    user_email = MOCK_USER["email"]
-    wallet = MOCK_USER["wallet_balance"]
+    if not supabase_client:
+        raise HTTPException(status_code=503, detail="Database not connected. Please configure Supabase credentials.")
 
-    if supabase_client:
-        try:
-            # Check or insert profile in Supabase
-            res = supabase_client.table("profiles").select("*").eq("phone_number", phone).execute()
-            if res.data:
-                profile = res.data[0]
-                user_id = profile.get("id", user_id)
-                user_name = profile.get("full_name", user_name)
-                user_email = profile.get("email", user_email)
-                wallet = float(profile.get("wallet_balance", wallet))
+    # Look up or create user profile in Supabase
+    try:
+        res = supabase_client.table("profiles").select("*").eq("phone_number", phone).execute()
+        if res.data:
+            profile = res.data[0]
+            user_id = profile["id"]
+            user_name = profile.get("full_name") or ""
+            user_email = profile.get("email") or ""
+            wallet = float(profile.get("wallet_balance", 0.0))
+        else:
+            # New user — create profile
+            new_id = str(uuid.uuid4())
+            new_user = {
+                "id": new_id,
+                "phone_number": phone,
+                "full_name": "",
+                "email": "",
+                "wallet_balance": 0.00
+            }
+            insert_res = supabase_client.table("profiles").insert(new_user).execute()
+            if insert_res.data:
+                profile = insert_res.data[0]
+                user_id = profile["id"]
+                user_name = ""
+                user_email = ""
+                wallet = 0.0
             else:
-                new_user = {
-                    "phone_number": phone,
-                    "full_name": user_name,
-                    "email": user_email,
-                    "wallet_balance": wallet
-                }
-                insert_res = supabase_client.table("profiles").insert(new_user).execute()
-                if insert_res.data:
-                    user_id = insert_res.data[0].get("id", user_id)
-        except Exception as e:
-            print(f"Supabase profile query notice: {e}")
+                raise HTTPException(status_code=500, detail="Failed to create user profile.")
+    except HTTPException:
+        raise
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Database error: {str(e)}")
 
     user_profile = UserProfile(
         id=user_id,
@@ -144,27 +140,80 @@ def verify_otp(payload: VerifyOtpRequest):
 
     return {
         "success": True,
-        "token": f"iron1_jwt_auth_token_{user_id}",
+        "token": f"iron1_{user_id}",
         "user": user_profile,
         "message": "Login successful"
     }
 
+
+@router.get("/profile", response_model=UserProfile)
+def get_profile(x_user_id: str = Header(..., alias="X-User-Id")):
+    """
+    Returns the authenticated user's profile from Supabase.
+    Requires X-User-Id header (set by Flutter after login).
+    """
+    if not supabase_client:
+        raise HTTPException(status_code=503, detail="Database not connected.")
+    try:
+        res = supabase_client.table("profiles").select("*").eq("id", x_user_id).single().execute()
+        if not res.data:
+            raise HTTPException(status_code=404, detail="Profile not found.")
+        p = res.data
+        return UserProfile(
+            id=p["id"],
+            full_name=p.get("full_name") or "",
+            phone_number=p.get("phone_number") or "",
+            email=p.get("email") or "",
+            wallet_balance=float(p.get("wallet_balance", 0)),
+            created_at=p.get("created_at")
+        )
+    except HTTPException:
+        raise
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+@router.put("/profile", response_model=UserProfile)
+def update_profile(
+    x_user_id: str = Header(..., alias="X-User-Id"),
+    full_name: Optional[str] = None,
+    email: Optional[str] = None
+):
+    """
+    Updates the authenticated user's profile in Supabase.
+    """
+    if not supabase_client:
+        raise HTTPException(status_code=503, detail="Database not connected.")
+    update_data: Dict[str, Any] = {}
+    if full_name:
+        update_data["full_name"] = full_name.strip()
+    if email:
+        update_data["email"] = email.strip()
+    if not update_data:
+        raise HTTPException(status_code=400, detail="No fields to update.")
+    try:
+        res = supabase_client.table("profiles").update(update_data).eq("id", x_user_id).execute()
+        if not res.data:
+            raise HTTPException(status_code=404, detail="Profile not found.")
+        p = res.data[0]
+        return UserProfile(
+            id=p["id"],
+            full_name=p.get("full_name") or "",
+            phone_number=p.get("phone_number") or "",
+            email=p.get("email") or "",
+            wallet_balance=float(p.get("wallet_balance", 0)),
+            created_at=p.get("created_at")
+        )
+    except HTTPException:
+        raise
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
+
 @router.post("/test-sms")
 async def test_sms(payload: TestSmsRequest):
     """
-    Admin/developer test endpoint to trigger an arbitrary SMS via SMSIndiaHub.
+    Admin endpoint to trigger an arbitrary SMS via SMSIndiaHub.
     """
     res = await sms_service.send_sms(payload.phone_number, payload.message)
     return res
-
-@router.get("/profile", response_model=UserProfile)
-def get_profile():
-    return UserProfile(**MOCK_USER)
-
-@router.put("/profile", response_model=UserProfile)
-def update_profile(full_name: Optional[str] = None, email: Optional[str] = None):
-    if full_name:
-        MOCK_USER["full_name"] = full_name
-    if email:
-        MOCK_USER["email"] = email
-    return UserProfile(**MOCK_USER)
