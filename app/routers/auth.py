@@ -65,14 +65,16 @@ async def send_otp(payload: PhoneAuthRequest):
             "retry_after_seconds": remaining_secs
         }
 
-    # Generate 6-digit OTP
-    otp = otp_service.generate_otp(phone, length=6)
+    # Generate 4-digit OTP matching the Flutter mobile UI input
+    otp = otp_service.generate_otp(phone, length=4)
 
     # Dispatch via SMSIndiaHub
     sms_res = await sms_service.send_otp_sms(phone, otp)
 
     if not sms_res.get("success"):
-        raise HTTPException(status_code=503, detail="Failed to deliver OTP. Please try again.")
+        err_detail = sms_res.get("error") or str(sms_res.get("response")) or "SMS gateway failure"
+        print(f"[AUTH ERROR] Failed to deliver OTP to {phone}: {sms_res}")
+        raise HTTPException(status_code=503, detail=f"Failed to deliver OTP: {err_detail}")
 
     return {
         "success": True,

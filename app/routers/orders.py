@@ -28,8 +28,10 @@ def _require_supabase():
 
 
 @router.get("", response_model=List[OrderSchema])
-def list_orders(x_user_id: str = Header(..., alias="X-User-Id")):
-    """Returns all orders for the authenticated user."""
+def list_orders(x_user_id: Optional[str] = Header(None, alias="X-User-Id")):
+    """Returns all orders for the authenticated user. Returns empty list if not logged in."""
+    if not x_user_id:
+        return []
     _require_supabase()
     try:
         res = (
@@ -45,8 +47,13 @@ def list_orders(x_user_id: str = Header(..., alias="X-User-Id")):
 
 
 @router.post("", response_model=OrderSchema)
-def create_order(payload: OrderCreate, x_user_id: str = Header(..., alias="X-User-Id")):
+def create_order(
+    payload: OrderCreate,
+    x_user_id: Optional[str] = Header(None, alias="X-User-Id")
+):
     """Places a new order and stores it in Supabase."""
+    if not x_user_id:
+        raise HTTPException(status_code=401, detail="Authentication required to place an order.")
     _require_supabase()
 
     # Resolve service name if not provided
@@ -142,8 +149,10 @@ def create_order(payload: OrderCreate, x_user_id: str = Header(..., alias="X-Use
 
 
 @router.get("/{order_id}", response_model=OrderSchema)
-def get_order(order_id: str, x_user_id: str = Header(..., alias="X-User-Id")):
+def get_order(order_id: str, x_user_id: Optional[str] = Header(None, alias="X-User-Id")):
     """Returns a single order by ID, scoped to the authenticated user."""
+    if not x_user_id:
+        raise HTTPException(status_code=401, detail="Authentication required.")
     _require_supabase()
     try:
         res = (
@@ -164,8 +173,10 @@ def get_order(order_id: str, x_user_id: str = Header(..., alias="X-User-Id")):
 
 
 @router.get("/{order_id}/timeline")
-def get_order_timeline(order_id: str, x_user_id: str = Header(..., alias="X-User-Id")):
+def get_order_timeline(order_id: str, x_user_id: Optional[str] = Header(None, alias="X-User-Id")):
     """Returns the status timeline for an order."""
+    if not x_user_id:
+        raise HTTPException(status_code=401, detail="Authentication required.")
     _require_supabase()
     try:
         res = (
@@ -223,11 +234,13 @@ def get_order_timeline(order_id: str, x_user_id: str = Header(..., alias="X-User
 
 
 @router.post("/{order_id}/advance_status")
-def advance_order_status(order_id: str, x_user_id: str = Header(..., alias="X-User-Id")):
+def advance_order_status(order_id: str, x_user_id: Optional[str] = Header(None, alias="X-User-Id")):
     """
     Advances an order to the next status step.
     Restricted to the order's own user for security.
     """
+    if not x_user_id:
+        raise HTTPException(status_code=401, detail="Authentication required.")
     _require_supabase()
     try:
         res = (

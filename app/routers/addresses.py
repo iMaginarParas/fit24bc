@@ -1,5 +1,5 @@
 from fastapi import APIRouter, HTTPException, Header
-from typing import List
+from typing import List, Optional
 import uuid
 from app.models.schemas import AddressCreate, AddressSchema
 from app.database import supabase_client
@@ -13,8 +13,10 @@ def _require_supabase():
 
 
 @router.get("", response_model=List[AddressSchema])
-def list_addresses(x_user_id: str = Header(..., alias="X-User-Id")):
-    """Returns all saved addresses for the authenticated user."""
+def list_addresses(x_user_id: Optional[str] = Header(None, alias="X-User-Id")):
+    """Returns all saved addresses for the authenticated user. Returns empty list if not logged in."""
+    if not x_user_id:
+        return []
     _require_supabase()
     try:
         res = (
@@ -30,8 +32,10 @@ def list_addresses(x_user_id: str = Header(..., alias="X-User-Id")):
 
 
 @router.post("", response_model=AddressSchema)
-def add_address(payload: AddressCreate, x_user_id: str = Header(..., alias="X-User-Id")):
+def add_address(payload: AddressCreate, x_user_id: Optional[str] = Header(None, alias="X-User-Id")):
     """Saves a new delivery address for the authenticated user."""
+    if not x_user_id:
+        raise HTTPException(status_code=401, detail="Authentication required to save address.")
     _require_supabase()
     try:
         new_addr = {
@@ -55,8 +59,10 @@ def add_address(payload: AddressCreate, x_user_id: str = Header(..., alias="X-Us
 
 
 @router.put("/{address_id}", response_model=AddressSchema)
-def update_address(address_id: str, payload: AddressCreate, x_user_id: str = Header(..., alias="X-User-Id")):
+def update_address(address_id: str, payload: AddressCreate, x_user_id: Optional[str] = Header(None, alias="X-User-Id")):
     """Updates an existing address for the authenticated user."""
+    if not x_user_id:
+        raise HTTPException(status_code=401, detail="Authentication required to update address.")
     _require_supabase()
     try:
         update_data = payload.model_dump()
@@ -81,8 +87,10 @@ def update_address(address_id: str, payload: AddressCreate, x_user_id: str = Hea
 
 
 @router.delete("/{address_id}")
-def delete_address(address_id: str, x_user_id: str = Header(..., alias="X-User-Id")):
+def delete_address(address_id: str, x_user_id: Optional[str] = Header(None, alias="X-User-Id")):
     """Deletes an address belonging to the authenticated user."""
+    if not x_user_id:
+        raise HTTPException(status_code=401, detail="Authentication required to delete address.")
     _require_supabase()
     try:
         supabase_client.table("addresses").delete().eq("id", address_id).eq("user_id", x_user_id).execute()
