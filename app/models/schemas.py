@@ -60,17 +60,17 @@ class OrderItemCreate(BaseModel):
 class OrderCreate(BaseModel):
     service_id: str
     service_name: Optional[str] = None
-    items: List[OrderItemCreate]
-    pickup_date: str # YYYY-MM-DD
+    items: List[OrderItemCreate] = []
+    pickup_date: str # YYYY-MM-DD or string
     pickup_slot: str # e.g. "08:00 AM - 10:00 AM"
     delivery_speed: str = "REGULAR" # REGULAR, EXPRESS
     address_id: Optional[str] = None
     address_snapshot: Optional[Dict[str, Any]] = None
     special_instructions: Optional[str] = None
-    subtotal: float
+    subtotal: float = 0.0
     discount: float = 0.0
     delivery_fee: float = 0.0
-    total_amount: float
+    total_amount: float = 0.0
     coupon_code: Optional[str] = None
     payment_method: str = "COD" # COD, UPI, ONLINE
 
