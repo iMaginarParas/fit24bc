@@ -1,7 +1,7 @@
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from app.config import settings
-from app.routers import catalog, orders, addresses, coupons, auth, maps
+from app.routers import catalog, orders, addresses, coupons, auth, maps, driver, vendor
 
 app = FastAPI(
     title=settings.APP_NAME,
@@ -20,6 +20,11 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
+from app.routers import catalog, orders, addresses, coupons, auth, maps, driver, vendor, admin
+from fastapi.staticfiles import StaticFiles
+from fastapi.responses import FileResponse, RedirectResponse
+import os
+
 # Register Routers
 app.include_router(catalog.router, prefix=settings.API_PREFIX)
 app.include_router(orders.router, prefix=settings.API_PREFIX)
@@ -27,6 +32,14 @@ app.include_router(addresses.router, prefix=settings.API_PREFIX)
 app.include_router(coupons.router, prefix=settings.API_PREFIX)
 app.include_router(auth.router, prefix=settings.API_PREFIX)
 app.include_router(maps.router, prefix=settings.API_PREFIX)
+app.include_router(driver.router, prefix=settings.API_PREFIX)
+app.include_router(vendor.router, prefix=settings.API_PREFIX)
+app.include_router(admin.router, prefix=settings.API_PREFIX)
+
+# Mount Admin Dashboard Web App
+admin_dir = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", "admin"))
+if os.path.exists(admin_dir):
+    app.mount("/admin", StaticFiles(directory=admin_dir, html=True), name="admin")
 
 
 @app.get("/")
@@ -36,11 +49,9 @@ def root():
         "version": settings.VERSION,
         "status": "online",
         "docs": "/docs",
+        "admin_portal": "/admin",
         "api_prefix": settings.API_PREFIX
     }
-
-from fastapi.responses import FileResponse
-import os
 
 @app.get("/privacy")
 def privacy_policy():

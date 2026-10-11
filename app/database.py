@@ -22,7 +22,7 @@ except Exception as e:
 MOCK_SERVICES = [
     {
         "id": "steam_press",
-        "name": "Steam Press",
+        "name": "Steam Iron",
         "tagline": "Crisp, wrinkle-free & sanitized",
         "description": "German vacuum steam iron technology, temperature controlled with zero fabric shine guarantee.",
         "icon": "iron",
@@ -104,31 +104,44 @@ MOCK_CATEGORIES = [
 
 MOCK_ITEMS = [
     # 1. STEAM PRESS
-    {"id": "sp_m_shirt", "name": "Men's Shirt", "category_id": "men", "service_id": "steam_press", "price": 15.0, "original_price": 20.0, "icon": "checkroom", "popular": True, "unit": "piece"},
-    {"id": "sp_m_trouser", "name": "Trousers / Chinos", "category_id": "men", "service_id": "steam_press", "price": 18.0, "original_price": 25.0, "icon": "airline_seat_legroom_extra", "popular": True, "unit": "piece"},
-    {"id": "sp_m_tshirt", "name": "T-Shirt / Polo", "category_id": "men", "service_id": "steam_press", "price": 12.0, "original_price": 18.0, "icon": "checkroom", "popular": False, "unit": "piece"},
-    {"id": "sp_m_kurta", "name": "Kurta / Pyjama", "category_id": "men", "service_id": "steam_press", "price": 25.0, "original_price": 35.0, "icon": "accessibility", "popular": True, "unit": "piece"},
-    {"id": "sp_m_suit", "name": "Blazer / Suit (2pc)", "category_id": "men", "service_id": "steam_press", "price": 120.0, "original_price": 160.0, "icon": "badge", "popular": True, "unit": "piece"},
-    {"id": "sp_m_jeans", "name": "Denim Jeans", "category_id": "men", "service_id": "steam_press", "price": 18.0, "original_price": 24.0, "icon": "airline_seat_legroom_extra", "popular": False, "unit": "piece"},
-    
-    {"id": "sp_w_saree", "name": "Saree (Steam Press)", "category_id": "women", "service_id": "steam_press", "price": 60.0, "original_price": 80.0, "icon": "waves", "popular": True, "unit": "piece"},
-    {"id": "sp_w_kurti", "name": "Kurti / Tunic", "category_id": "women", "service_id": "steam_press", "price": 18.0, "original_price": 25.0, "icon": "checkroom", "popular": True, "unit": "piece"},
-    {"id": "sp_w_salwar", "name": "Salwar Suit (3pc)", "category_id": "women", "service_id": "steam_press", "price": 50.0, "original_price": 70.0, "icon": "accessibility", "popular": True, "unit": "piece"},
-    {"id": "sp_w_dress", "name": "Western Dress", "category_id": "women", "service_id": "steam_press", "price": 45.0, "original_price": 60.0, "icon": "checkroom", "popular": False, "unit": "piece"},
-    {"id": "sp_w_lehenga", "name": "Lehenga (Steam Press)", "category_id": "women", "service_id": "steam_press", "price": 150.0, "original_price": 200.0, "icon": "flare", "popular": False, "unit": "piece"},
-    
-    {"id": "sp_k_uniform", "name": "School Uniform", "category_id": "kids", "service_id": "steam_press", "price": 22.0, "original_price": 30.0, "icon": "school", "popular": True, "unit": "pair"},
-    {"id": "sp_k_party", "name": "Kids Party Wear", "category_id": "kids", "service_id": "steam_press", "price": 25.0, "original_price": 35.0, "icon": "child_friendly", "popular": False, "unit": "piece"},
-    {"id": "sp_k_casual", "name": "Kids Casual Set", "category_id": "kids", "service_id": "steam_press", "price": 18.0, "original_price": 24.0, "icon": "checkroom", "popular": False, "unit": "piece"},
-    
-    {"id": "sp_h_bedsheet_s", "name": "Single Bedsheet", "category_id": "household", "service_id": "steam_press", "price": 30.0, "original_price": 40.0, "icon": "bed", "popular": False, "unit": "piece"},
-    {"id": "sp_h_bedsheet_d", "name": "Double Bedsheet + Covers", "category_id": "household", "service_id": "steam_press", "price": 55.0, "original_price": 75.0, "icon": "hotel", "popular": True, "unit": "set"},
-    {"id": "sp_h_curtain", "name": "Window Curtain (Panel)", "category_id": "household", "service_id": "steam_press", "price": 65.0, "original_price": 85.0, "icon": "curtains", "popular": False, "unit": "panel"},
-    {"id": "sp_h_towel", "name": "Bath Towel (Large)", "category_id": "household", "service_id": "steam_press", "price": 20.0, "original_price": 28.0, "icon": "dry", "popular": False, "unit": "piece"},
-    
-    {"id": "sp_hv_sweater", "name": "Woolen Sweater / Cardigan", "category_id": "heavy", "service_id": "steam_press", "price": 40.0, "original_price": 55.0, "icon": "ac_unit", "popular": True, "unit": "piece"},
-    {"id": "sp_hv_coat", "name": "Overcoat / Trench Coat", "category_id": "heavy", "service_id": "steam_press", "price": 130.0, "original_price": 170.0, "icon": "badge", "popular": False, "unit": "piece"},
-    {"id": "sp_hv_shawl", "name": "Pashmina / Woolen Shawl", "category_id": "heavy", "service_id": "steam_press", "price": 50.0, "original_price": 70.0, "icon": "waves", "popular": True, "unit": "piece"},
+    # 1.1 Men's wear / general ironing
+    {"id": "sp_m_pants", "name": "Pants", "category_id": "men", "service_id": "steam_press", "price": 12.0, "original_price": 15.0, "icon": "airline_seat_legroom_extra", "popular": True, "unit": "piece"},
+    {"id": "sp_m_shirt", "name": "Shirt", "category_id": "men", "service_id": "steam_press", "price": 12.0, "original_price": 15.0, "icon": "checkroom", "popular": True, "unit": "piece"},
+    {"id": "sp_m_tshirt", "name": "T-shirt", "category_id": "men", "service_id": "steam_press", "price": 12.0, "original_price": 15.0, "icon": "checkroom", "popular": True, "unit": "piece"},
+    {"id": "sp_m_kurta_top", "name": "Kurta Top", "category_id": "men", "service_id": "steam_press", "price": 12.0, "original_price": 16.0, "icon": "accessibility", "popular": True, "unit": "piece"},
+    {"id": "sp_m_kurta_bottom", "name": "Kurta Bottom", "category_id": "men", "service_id": "steam_press", "price": 12.0, "original_price": 16.0, "icon": "accessibility", "popular": False, "unit": "piece"},
+    {"id": "sp_m_shorts", "name": "Shorts", "category_id": "men", "service_id": "steam_press", "price": 8.0, "original_price": 12.0, "icon": "airline_seat_legroom_extra", "popular": False, "unit": "piece"},
+    {"id": "sp_m_dhoti", "name": "Dhoti", "category_id": "men", "service_id": "steam_press", "price": 20.0, "original_price": 25.0, "icon": "accessibility", "popular": False, "unit": "piece"},
+    {"id": "sp_m_shalya", "name": "Shalya", "category_id": "men", "service_id": "steam_press", "price": 10.0, "original_price": 15.0, "icon": "waves", "popular": False, "unit": "piece"},
+    {"id": "sp_m_blazer", "name": "Blazer", "category_id": "men", "service_id": "steam_press", "price": 40.0, "original_price": 60.0, "icon": "badge", "popular": True, "unit": "piece"},
+
+    # 1.2 Ladies' wear
+    {"id": "sp_w_kurta_top", "name": "Kurta Top", "category_id": "women", "service_id": "steam_press", "price": 12.0, "original_price": 16.0, "icon": "checkroom", "popular": True, "unit": "piece"},
+    {"id": "sp_w_kurta_bottom", "name": "Kurta Bottom", "category_id": "women", "service_id": "steam_press", "price": 12.0, "original_price": 16.0, "icon": "accessibility", "popular": False, "unit": "piece"},
+    {"id": "sp_w_dupatta", "name": "Dupatta (Any)", "category_id": "women", "service_id": "steam_press", "price": 10.0, "original_price": 15.0, "icon": "waves", "popular": True, "unit": "piece"},
+    {"id": "sp_w_formal_shirt", "name": "Formal Shirt", "category_id": "women", "service_id": "steam_press", "price": 12.0, "original_price": 16.0, "icon": "checkroom", "popular": False, "unit": "piece"},
+    {"id": "sp_w_skirt", "name": "Skirt", "category_id": "women", "service_id": "steam_press", "price": 12.0, "original_price": 16.0, "icon": "checkroom", "popular": False, "unit": "piece"},
+    {"id": "sp_w_designer_dress", "name": "Designer Dress", "category_id": "women", "service_id": "steam_press", "price": 15.0, "original_price": 22.0, "icon": "flare", "popular": True, "unit": "piece"},
+    {"id": "sp_w_cotton_saree", "name": "Cotton Saree", "category_id": "women", "service_id": "steam_press", "price": 40.0, "original_price": 50.0, "icon": "waves", "popular": True, "unit": "piece"},
+    {"id": "sp_w_silk_saree", "name": "Silk Saree", "category_id": "women", "service_id": "steam_press", "price": 40.0, "original_price": 55.0, "icon": "waves", "popular": True, "unit": "piece"},
+    {"id": "sp_w_blouse", "name": "Blouse (Any)", "category_id": "women", "service_id": "steam_press", "price": 8.0, "original_price": 12.0, "icon": "checkroom", "popular": False, "unit": "piece"},
+
+    # 1.3 Kids' wear
+    {"id": "sp_k_designer_dress", "name": "Designer Dress", "category_id": "kids", "service_id": "steam_press", "price": 10.0, "original_price": 15.0, "icon": "child_friendly", "popular": True, "unit": "piece"},
+    {"id": "sp_k_tshirt", "name": "T-shirt", "category_id": "kids", "service_id": "steam_press", "price": 8.0, "original_price": 12.0, "icon": "checkroom", "popular": True, "unit": "piece"},
+    {"id": "sp_k_kurta_top", "name": "Kurta Top", "category_id": "kids", "service_id": "steam_press", "price": 8.0, "original_price": 12.0, "icon": "accessibility", "popular": False, "unit": "piece"},
+    {"id": "sp_k_shirt", "name": "Shirt", "category_id": "kids", "service_id": "steam_press", "price": 8.0, "original_price": 12.0, "icon": "checkroom", "popular": True, "unit": "piece"},
+    {"id": "sp_k_trousers", "name": "Trousers", "category_id": "kids", "service_id": "steam_press", "price": 8.0, "original_price": 12.0, "icon": "airline_seat_legroom_extra", "popular": False, "unit": "piece"},
+    {"id": "sp_k_skirt", "name": "Skirt", "category_id": "kids", "service_id": "steam_press", "price": 8.0, "original_price": 12.0, "icon": "child_friendly", "popular": False, "unit": "piece"},
+    {"id": "sp_k_shorts", "name": "Shorts", "category_id": "kids", "service_id": "steam_press", "price": 8.0, "original_price": 12.0, "icon": "airline_seat_legroom_extra", "popular": False, "unit": "piece"},
+    {"id": "sp_k_kurta_bottom", "name": "Kurta Bottom", "category_id": "kids", "service_id": "steam_press", "price": 8.0, "original_price": 12.0, "icon": "accessibility", "popular": False, "unit": "piece"},
+
+    # 1.4 Household items
+    {"id": "sp_h_bedsheet_single", "name": "Bedsheet — Single", "category_id": "household", "service_id": "steam_press", "price": 30.0, "original_price": 40.0, "icon": "bed", "popular": True, "unit": "piece"},
+    {"id": "sp_h_bedsheet_double", "name": "Bedsheet — Double", "category_id": "household", "service_id": "steam_press", "price": 40.0, "original_price": 55.0, "icon": "hotel", "popular": True, "unit": "piece"},
+    {"id": "sp_h_curtain_single", "name": "Curtain — Single", "category_id": "household", "service_id": "steam_press", "price": 35.0, "original_price": 45.0, "icon": "curtains", "popular": False, "unit": "panel"},
+    {"id": "sp_h_curtain_double", "name": "Curtain — Double", "category_id": "household", "service_id": "steam_press", "price": 40.0, "original_price": 55.0, "icon": "curtains", "popular": False, "unit": "panel"},
+    {"id": "sp_h_pillow_cover", "name": "Pillow Cover", "category_id": "household", "service_id": "steam_press", "price": 7.0, "original_price": 10.0, "icon": "bed", "popular": False, "unit": "piece"},
 
     # 2. WASH & STEAM
     {"id": "ws_m_shirt", "name": "Men's Shirt (Wash & Steam)", "category_id": "men", "service_id": "wash_steam", "price": 39.0, "original_price": 50.0, "icon": "checkroom", "popular": True, "unit": "piece"},
@@ -244,7 +257,7 @@ MOCK_ORDERS = [
         "order_number": "IRN-8392",
         "user_id": "demo-user",
         "service_id": "steam_press",
-        "service_name": "Steam Press",
+        "service_name": "Steam Iron",
         "status": "STEAM_IRONING", # PLACED -> PICKUP_SCHEDULED -> PICKED_UP -> STEAM_IRONING -> QUALITY_CHECK -> OUT_FOR_DELIVERY -> DELIVERED
         "pickup_date": "Today",
         "pickup_slot": "10:00 AM - 12:00 PM",
@@ -332,4 +345,8 @@ MOCK_ORDERS = [
         ]
     }
 ]
+
+# Real-time overrides applied by Admin Portal across the entire app ecosystem
+CATALOG_OVERRIDES: Dict[str, Dict[str, Any]] = {}
+SERVICE_OVERRIDES: Dict[str, Dict[str, Any]] = {}
 

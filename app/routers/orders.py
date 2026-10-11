@@ -57,7 +57,7 @@ def create_order(
     _require_supabase()
 
     # Resolve service name if not provided
-    service_name = payload.service_name or "Steam Press"
+    service_name = payload.service_name or "Steam Iron"
     if not payload.service_name:
         for s in MOCK_SERVICES:
             if s["id"] == payload.service_id:
