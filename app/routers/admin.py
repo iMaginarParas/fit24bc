@@ -32,7 +32,7 @@ def get_admin_overview():
     """Returns high-level analytics for the entire ecosystem (Customer, Driver, Vendor)."""
     _require_supabase()
     try:
-        orders_res = supabase_client.table("orders").select("id, status, total_amount, delivery_speed, created_at").execute()
+        orders_res = supabase_client.table("orders").select("id, status, total_amount, delivery_speed, driver_phone, created_at").execute()
         all_orders = orders_res.data or []
 
         total_orders = len(all_orders)
@@ -47,9 +47,13 @@ def get_admin_overview():
             st = o.get("status", "UNKNOWN")
             status_counts[st] = status_counts.get(st, 0) + 1
 
-        # Customer count
+        # Customer count from profiles
         cust_res = supabase_client.table("profiles").select("id", count="exact").execute()
-        total_customers = cust_res.count or len(cust_res.data or []) or 14
+        total_customers = cust_res.count or len(cust_res.data or []) or 0
+
+        # Dynamic active riders count from distinct assigned driver phones
+        distinct_riders = set((o.get("driver_phone") or "").strip() for o in all_orders if o.get("driver_phone"))
+        active_riders_online = len(distinct_riders)
 
         return {
             "total_orders": total_orders,
@@ -58,29 +62,22 @@ def get_admin_overview():
             "express_orders_count": len(express_orders),
             "total_revenue": round(total_revenue, 2),
             "total_customers": total_customers,
-            "active_riders_online": 8,
-            "active_workshop_hubs": 3,
+            "active_riders_online": active_riders_online,
+            "active_workshop_hubs": 1,
             "status_breakdown": status_counts,
         }
     except Exception as e:
+        print(f"[ADMIN OVERVIEW ERROR] {e}")
         return {
-            "total_orders": 34,
-            "active_orders_count": 9,
-            "completed_orders_count": 25,
-            "express_orders_count": 3,
-            "total_revenue": 14250.0,
-            "total_customers": 28,
-            "active_riders_online": 8,
-            "active_workshop_hubs": 3,
-            "status_breakdown": {
-                "PLACED": 2,
-                "PICKUP_SCHEDULED": 2,
-                "PICKED_UP": 2,
-                "STEAM_IRONING": 3,
-                "QUALITY_CHECK": 2,
-                "OUT_FOR_DELIVERY": 2,
-                "DELIVERED": 25
-            }
+            "total_orders": 0,
+            "active_orders_count": 0,
+            "completed_orders_count": 0,
+            "express_orders_count": 0,
+            "total_revenue": 0.0,
+            "total_customers": 0,
+            "active_riders_online": 0,
+            "active_workshop_hubs": 1,
+            "status_breakdown": {}
         }
 
 
