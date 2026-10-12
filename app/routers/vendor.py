@@ -44,19 +44,21 @@ def get_workshop_queue():
         )
         orders = res.data or []
 
-        pickup_pending = [o for o in orders if o.get("status") in ["PLACED", "PICKUP_SCHEDULED"]]
+        new_orders = [o for o in orders if o.get("status") == "PLACED"]
+        pickup_pending = [o for o in orders if o.get("status") == "PICKUP_SCHEDULED"]
         ironing = [o for o in orders if o.get("status") in ["PICKED_UP", "STEAM_IRONING"]]
         quality_check = [o for o in orders if o.get("status") == "QUALITY_CHECK"]
         out_for_delivery = [o for o in orders if o.get("status") == "OUT_FOR_DELIVERY"]
         delivered = [o for o in orders if o.get("status") == "DELIVERED"]
 
         return {
+            "new_orders": new_orders,
             "pickup_pending": pickup_pending,
             "ironing": ironing,
             "quality_check": quality_check,
             "out_for_delivery": out_for_delivery,
             "delivered": delivered,
-            "total_active": len(pickup_pending) + len(ironing) + len(quality_check) + len(out_for_delivery)
+            "total_active": len(new_orders) + len(pickup_pending) + len(ironing) + len(quality_check) + len(out_for_delivery)
         }
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
@@ -90,11 +92,18 @@ def assign_rider(order_id: str, payload: AssignRiderRequest):
     """Assigns delivery/pickup rider details to an order."""
     _require_supabase()
     try:
+        # Check if current order is PLACED, if so advance to PICKUP_SCHEDULED
+        cur = supabase_client.table("orders").select("status").or_(f"id.eq.{order_id},order_number.eq.{order_id}").limit(1).execute()
+        current_status = cur.data[0]["status"] if cur.data else None
+        
         update_data = {
             "driver_name": payload.driver_name,
             "driver_phone": payload.driver_phone,
             "driver_vehicle": payload.driver_vehicle or "Motorcycle"
         }
+        if current_status == "PLACED":
+            update_data["status"] = "PICKUP_SCHEDULED"
+
         res = supabase_client.table("orders").update(update_data).or_(f"id.eq.{order_id},order_number.eq.{order_id}").execute()
         if not res.data:
             raise HTTPException(status_code=404, detail="Order not found")

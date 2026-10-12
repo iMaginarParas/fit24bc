@@ -46,13 +46,13 @@ def get_driver_orders(
         query = supabase_client.table("orders").select("*, items:order_items(*)")
         
         if tab == "pickups":
-            query = query.in_("status", ["PLACED", "PICKUP_SCHEDULED"])
+            query = query.eq("status", "PICKUP_SCHEDULED")
         elif tab == "deliveries":
             query = query.eq("status", "OUT_FOR_DELIVERY")
         elif tab == "completed":
             query = query.eq("status", "DELIVERED")
         else: # active
-            query = query.in_("status", ["PLACED", "PICKUP_SCHEDULED", "OUT_FOR_DELIVERY"])
+            query = query.in_("status", ["PICKUP_SCHEDULED", "OUT_FOR_DELIVERY"])
 
         res = query.order("created_at", desc=True).limit(50).execute()
         orders = res.data or []
