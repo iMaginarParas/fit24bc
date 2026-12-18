@@ -3,6 +3,11 @@ from typing import List, Optional
 from pydantic import BaseModel
 from datetime import datetime
 from app.database import supabase_client
+from app.utils.qr_ticket import (
+    enrich_order_ticket,
+    enrich_orders_list,
+    trace_order_in_supabase,
+)
 
 router = APIRouter(prefix="/vendor", tags=["Store & Workshop Operations"])
 
@@ -10,6 +15,7 @@ router = APIRouter(prefix="/vendor", tags=["Store & Workshop Operations"])
 class UpdateStageRequest(BaseModel):
     status: str
     notes: Optional[str] = None
+    scanned_qr: Optional[str] = None
 
 
 class AssignRiderRequest(BaseModel):
@@ -42,7 +48,7 @@ def get_workshop_queue():
             .limit(100)
             .execute()
         )
-        orders = res.data or []
+        orders = enrich_orders_list(res.data or [])
 
         new_orders = [o for o in orders if o.get("status") == "PLACED"]
         pickup_pending = [o for o in orders if o.get("status") == "PICKUP_SCHEDULED"]
@@ -64,6 +70,30 @@ def get_workshop_queue():
         raise HTTPException(status_code=500, detail=str(e))
 
 
+@router.get("/trace")
+def vendor_trace_bag_query(code: str = Query(..., description="Scanned QR payload, bag tag, or order number")):
+    """Traces any garment bag/order at the workshop by QR code, bag tag, or order number."""
+    return vendor_trace_bag(code)
+
+
+@router.get("/trace/{code:path}")
+def vendor_trace_bag(code: str):
+    """
+    Traces any garment bag/order at the workshop by scanned QR code,
+    bag tag (BAG-...), order number (IRN-...), or order ID.
+    """
+    _require_supabase()
+    try:
+        traced = trace_order_in_supabase(supabase_client, code)
+        if not traced:
+            raise HTTPException(status_code=404, detail=f"No bag or order found matching '{code}'")
+        return {"success": True, **traced}
+    except HTTPException:
+        raise
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
+
 @router.post("/orders/{order_id}/advance_stage")
 def advance_stage(order_id: str, payload: UpdateStageRequest):
     """Updates order status to the given operational stage."""
@@ -80,7 +110,26 @@ def advance_stage(order_id: str, payload: UpdateStageRequest):
         res = supabase_client.table("orders").update(update_data).or_(f"id.eq.{order_id},order_number.eq.{order_id}").execute()
         if not res.data:
             raise HTTPException(status_code=404, detail="Order not found")
-        return {"success": True, "message": f"Stage updated to {payload.status}", "order": res.data[0]}
+
+        updated_order = enrich_order_ticket(res.data[0])
+        if payload.notes or payload.scanned_qr:
+            try:
+                note_parts = []
+                if payload.scanned_qr:
+                    note_parts.append(f"Verified via QR {payload.scanned_qr}")
+                if payload.notes:
+                    note_parts.append(payload.notes)
+                supabase_client.table("order_timeline").insert({
+                    "order_id": updated_order["id"],
+                    "status": payload.status,
+                    "title": f"Workshop Updated: {payload.status.replace('_', ' ').title()}",
+                    "description": " • ".join(note_parts),
+                    "changed_by": "VENDOR",
+                }).execute()
+            except Exception as tl_exc:
+                print(f"[VENDOR TIMELINE NOTICE] {tl_exc}")
+
+        return {"success": True, "message": f"Stage updated to {payload.status}", "order": updated_order}
     except HTTPException:
         raise
     except Exception as e:
@@ -107,7 +156,7 @@ def assign_rider(order_id: str, payload: AssignRiderRequest):
         res = supabase_client.table("orders").update(update_data).or_(f"id.eq.{order_id},order_number.eq.{order_id}").execute()
         if not res.data:
             raise HTTPException(status_code=404, detail="Order not found")
-        return {"success": True, "message": "Rider assigned successfully", "order": res.data[0]}
+        return {"success": True, "message": "Rider assigned successfully", "order": enrich_order_ticket(res.data[0])}
     except HTTPException:
         raise
     except Exception as e:

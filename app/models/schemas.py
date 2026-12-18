@@ -98,6 +98,12 @@ class OrderSchema(BaseModel):
     delivery_otp: str
     driver_name: str
     driver_phone: str
+    driver_vehicle: Optional[str] = None
+    bag_tag: Optional[str] = None
+    qr_code: Optional[str] = None
+    picked_up_count: Optional[int] = None
+    picked_up_at: Optional[datetime] = None
+    pickup_notes: Optional[str] = None
     created_at: datetime
     items: List[OrderItemCreate] = []
 

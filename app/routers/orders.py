@@ -1,4 +1,4 @@
-from fastapi import APIRouter, HTTPException, Header
+from fastapi import APIRouter, HTTPException, Header, Query
 from typing import List, Optional
 import uuid
 import random
@@ -6,6 +6,11 @@ from datetime import datetime
 from app.models.schemas import OrderCreate, OrderSchema, TrackingStep
 from app.database import MOCK_SERVICES, supabase_client
 from app.services.sms_service import sms_service
+from app.utils.qr_ticket import (
+    enrich_order_ticket,
+    enrich_orders_list,
+    trace_order_in_supabase,
+)
 
 router = APIRouter(prefix="/orders", tags=["Orders & Bookings"])
 
@@ -41,7 +46,7 @@ def list_orders(x_user_id: Optional[str] = Header(None, alias="X-User-Id")):
             .order("created_at", desc=True)
             .execute()
         )
-        return res.data or []
+        return enrich_orders_list(res.data or [])
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
 
@@ -142,7 +147,28 @@ def create_order(
     except Exception as e:
         print(f"SMS trigger error (non-critical): {e}")
 
-    return new_order
+    return enrich_order_ticket(new_order)
+
+
+@router.get("/trace")
+def trace_order_by_qr_query(code: str = Query(..., description="Scanned QR payload, bag tag, or order number")):
+    """Looks up an order by its QR identity, bag tag, order number, or ID."""
+    return trace_order_by_qr(code)
+
+
+@router.get("/trace/{code:path}")
+def trace_order_by_qr(code: str):
+    """Looks up an order by its QR identity, bag tag, order number, or ID."""
+    _require_supabase()
+    try:
+        traced = trace_order_in_supabase(supabase_client, code)
+        if not traced:
+            raise HTTPException(status_code=404, detail=f"No order or bag ticket found matching '{code}'")
+        return {"success": True, **traced}
+    except HTTPException:
+        raise
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
 
 
 @router.get("/{order_id}", response_model=OrderSchema)
@@ -162,7 +188,7 @@ def get_order(order_id: str, x_user_id: Optional[str] = Header(None, alias="X-Us
         )
         if not res.data:
             raise HTTPException(status_code=404, detail="Order not found")
-        return res.data
+        return enrich_order_ticket(res.data)
     except HTTPException:
         raise
     except Exception as e:
@@ -192,6 +218,7 @@ def get_order_timeline(order_id: str, x_user_id: Optional[str] = Header(None, al
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
 
+    order = enrich_order_ticket(order)
     current_status = order["status"]
     current_idx = 0
     for idx, (code, _, _) in enumerate(ORDER_STATUS_FLOW):
@@ -218,6 +245,10 @@ def get_order_timeline(order_id: str, x_user_id: Optional[str] = Header(None, al
     return {
         "order_id": order["id"],
         "order_number": order.get("order_number", ""),
+        "bag_tag": order.get("bag_tag"),
+        "qr_code": order.get("qr_code"),
+        "picked_up_count": order.get("picked_up_count"),
+        "picked_up_at": order.get("picked_up_at"),
         "current_status": current_status,
         "delivery_otp": order.get("delivery_otp", ""),
         "driver": {
@@ -257,6 +288,7 @@ def advance_order_status(order_id: str, x_user_id: Optional[str] = Header(None, 
         raise HTTPException(status_code=500, detail=str(e))
 
     status_codes = [s[0] for s in ORDER_STATUS_FLOW]
+    order = enrich_order_ticket(order)
     current_status = order["status"]
     if current_status not in status_codes:
         raise HTTPException(status_code=400, detail="Unknown order status.")

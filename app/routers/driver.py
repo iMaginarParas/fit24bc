@@ -3,6 +3,13 @@ from typing import List, Optional
 from pydantic import BaseModel
 from datetime import datetime
 from app.database import supabase_client
+from app.utils.qr_ticket import (
+    build_pickup_ticket_payload,
+    enrich_order_ticket,
+    enrich_orders_list,
+    persist_pickup_ticket,
+    trace_order_in_supabase,
+)
 
 router = APIRouter(prefix="/driver", tags=["Driver & Logistics"])
 
@@ -11,6 +18,9 @@ class PickupConfirmation(BaseModel):
     bag_tag: Optional[str] = None
     item_count: Optional[int] = None
     driver_notes: Optional[str] = None
+    driver_name: Optional[str] = None
+    driver_phone: Optional[str] = None
+    driver_vehicle: Optional[str] = None
 
 
 class VerifyDeliveryOtp(BaseModel):
@@ -74,9 +84,9 @@ def get_driver_orders(
                 else:
                     if not assigned_to or assigned_to == clean_phone:
                         filtered.append(o)
-            return filtered
+            return enrich_orders_list(filtered)
 
-        return orders
+        return enrich_orders_list(orders)
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
 
@@ -108,7 +118,7 @@ def accept_pickup(order_id: str, payload: AssignDriverRequest):
             "driver_vehicle": payload.driver_vehicle or "Motorcycle"
         }
         res = supabase_client.table("orders").update(update_data).eq("id", order["id"]).execute()
-        return {"success": True, "message": "Pickup assigned to rider exclusively", "order": res.data[0]}
+        return {"success": True, "message": "Pickup assigned to rider exclusively", "order": enrich_order_ticket(res.data[0])}
     except HTTPException:
         raise
     except Exception as e:
@@ -117,16 +127,74 @@ def accept_pickup(order_id: str, payload: AssignDriverRequest):
 
 @router.post("/orders/{order_id}/confirm_pickup")
 def confirm_pickup(order_id: str, payload: PickupConfirmation):
-    """Driver confirms garments collected at customer doorstep."""
+    """
+    Driver confirms garments collected at doorstep, generates the official Pickup Ticket
+    and canonical QR Code identity for the order/bag, and persists it across the ecosystem.
+    """
     _require_supabase()
     try:
-        update_data = {
-            "status": "PICKED_UP",
-        }
-        res = supabase_client.table("orders").update(update_data).or_(f"id.eq.{order_id},order_number.eq.{order_id}").execute()
-        if not res.data:
+        existing_res = (
+            supabase_client.table("orders")
+            .select("*, items:order_items(*)")
+            .or_(f"id.eq.{order_id},order_number.eq.{order_id}")
+            .limit(1)
+            .execute()
+        )
+        if not existing_res.data:
             raise HTTPException(status_code=404, detail="Order not found")
-        return {"success": True, "message": "Garments collected successfully", "order": res.data[0]}
+
+        order = existing_res.data[0]
+        ticket, merged_snapshot = build_pickup_ticket_payload(
+            order,
+            bag_tag=payload.bag_tag,
+            item_count=payload.item_count,
+            driver_notes=payload.driver_notes,
+            driver_name=payload.driver_name,
+            driver_phone=payload.driver_phone,
+        )
+
+        base_updates = {"status": "PICKED_UP"}
+        if payload.driver_name:
+            base_updates["driver_name"] = payload.driver_name
+        if payload.driver_phone:
+            base_updates["driver_phone"] = payload.driver_phone
+        if payload.driver_vehicle:
+            base_updates["driver_vehicle"] = payload.driver_vehicle
+
+        updated_order = persist_pickup_ticket(
+            supabase_client,
+            order,
+            base_updates=base_updates,
+            ticket=ticket,
+            merged_snapshot=merged_snapshot,
+        )
+        return {
+            "success": True,
+            "message": f"Pickup ticket {ticket['bag_tag']} & QR generated successfully",
+            "ticket": ticket,
+            "order": updated_order,
+        }
+    except HTTPException:
+        raise
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+@router.get("/trace")
+def driver_trace_order_query(code: str = Query(..., description="Scanned QR payload, bag tag, or order number")):
+    """Traces an order/bag by scanned QR code, bag tag, or order number."""
+    return driver_trace_order(code)
+
+
+@router.get("/trace/{code:path}")
+def driver_trace_order(code: str):
+    """Traces an order/bag by scanned QR code, bag tag, or order number."""
+    _require_supabase()
+    try:
+        traced = trace_order_in_supabase(supabase_client, code)
+        if not traced:
+            raise HTTPException(status_code=404, detail=f"No bag or order found matching '{code}'")
+        return {"success": True, **traced}
     except HTTPException:
         raise
     except Exception as e:
@@ -160,7 +228,7 @@ def start_delivery(order_id: str, payload: Optional[AssignDriverRequest] = None)
             update_data["driver_vehicle"] = payload.driver_vehicle
             
         res = supabase_client.table("orders").update(update_data).eq("id", order["id"]).execute()
-        return {"success": True, "message": "Order is out for delivery", "order": res.data[0]}
+        return {"success": True, "message": "Order is out for delivery", "order": enrich_order_ticket(res.data[0])}
     except HTTPException:
         raise
     except Exception as e:
@@ -194,7 +262,7 @@ def verify_delivery(order_id: str, payload: VerifyDeliveryOtp):
         return {
             "success": True,
             "message": "Order delivered successfully! Payment confirmed.",
-            "order": update_res.data[0] if update_res.data else order
+            "order": enrich_order_ticket(update_res.data[0] if update_res.data else order)
         }
     except HTTPException:
         raise

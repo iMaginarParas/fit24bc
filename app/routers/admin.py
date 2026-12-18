@@ -3,6 +3,13 @@ from typing import List, Optional
 from pydantic import BaseModel
 from datetime import datetime
 from app.database import supabase_client, MOCK_SERVICES, MOCK_ITEMS, CATALOG_OVERRIDES, SERVICE_OVERRIDES
+from app.utils.qr_ticket import (
+    enrich_order_ticket,
+    enrich_orders_list,
+    order_matches_lookup,
+    parse_qr_lookup,
+    trace_order_in_supabase,
+)
 
 router = APIRouter(prefix="/admin", tags=["Admin Control Center"])
 
@@ -95,18 +102,43 @@ def get_all_orders(
             query = query.eq("status", status)
         
         res = query.limit(limit).execute()
-        data = res.data or []
+        data = enrich_orders_list(res.data or [])
 
         if search:
             s = search.lower().strip()
+            lookup = parse_qr_lookup(search)
             data = [
                 o for o in data
                 if s in (o.get("order_number") or "").lower()
+                or s in (o.get("bag_tag") or "").lower()
+                or s in (o.get("qr_code") or "").lower()
                 or s in str(o.get("address_snapshot") or {}).lower()
                 or s in (o.get("driver_name") or "").lower()
+                or order_matches_lookup(o, lookup)
             ]
 
         return data
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+@router.get("/trace")
+def admin_trace_bag_query(code: str = Query(..., description="Scanned QR payload, bag tag, or order number")):
+    """Traces any bag/order in Admin Control Center by QR code, bag tag, or order number."""
+    return admin_trace_bag(code)
+
+
+@router.get("/trace/{code:path}")
+def admin_trace_bag(code: str):
+    """Traces any bag/order in Admin Control Center by QR code, bag tag, order number, or ID."""
+    _require_supabase()
+    try:
+        traced = trace_order_in_supabase(supabase_client, code)
+        if not traced:
+            raise HTTPException(status_code=404, detail=f"No bag or order found matching '{code}'")
+        return {"success": True, **traced}
+    except HTTPException:
+        raise
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
 
@@ -131,7 +163,7 @@ def update_order(order_id: str, payload: OrderUpdatePayload):
         res = supabase_client.table("orders").update(update_data).or_(f"id.eq.{order_id},order_number.eq.{order_id}").execute()
         if not res.data:
             raise HTTPException(status_code=404, detail="Order not found")
-        return {"success": True, "order": res.data[0]}
+        return {"success": True, "order": enrich_order_ticket(res.data[0])}
     except HTTPException:
         raise
     except Exception as e:
