@@ -45,6 +45,18 @@ def add_address(payload: AddressCreate, x_user_id: Optional[str] = Header(None, 
 
     if supabase_client:
         try:
+            try:
+                prof = supabase_client.table("profiles").select("id").eq("id", x_user_id).limit(1).execute()
+                if not prof.data:
+                    supabase_client.table("profiles").insert({
+                        "id": x_user_id,
+                        "full_name": "IRON 1 Customer",
+                        "phone_number": "",
+                        "email": "",
+                        "wallet_balance": 0.0,
+                    }).execute()
+            except Exception:
+                pass
             if payload.is_default:
                 try:
                     supabase_client.table("addresses").update({"is_default": False}).eq("user_id", x_user_id).execute()

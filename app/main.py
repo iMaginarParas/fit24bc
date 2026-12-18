@@ -60,4 +60,11 @@ def privacy_policy():
 
 @app.get("/health")
 def health():
-    return {"status": "healthy", "service": "IRON 1 Backend"}
+    from app.database import get_database_status
+    db_status = get_database_status()
+    return {
+        "status": "healthy",
+        "service": "IRON 1 Backend",
+        "database": db_status.get("mode", "unknown"),
+        "supabase_reachable": db_status.get("supabase_reachable", False),
+    }

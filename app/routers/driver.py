@@ -29,8 +29,8 @@ class VerifyDeliveryOtp(BaseModel):
 
 
 class AssignDriverRequest(BaseModel):
-    driver_name: str
-    driver_phone: str
+    driver_name: Optional[str] = None
+    driver_phone: Optional[str] = None
     driver_vehicle: Optional[str] = "Motorcycle"
 
 
@@ -212,10 +212,10 @@ def start_delivery(order_id: str, payload: Optional[AssignDriverRequest] = None)
             raise HTTPException(status_code=404, detail="Order not found")
         order = existing.data[0]
 
-        if payload:
+        if payload and (payload.driver_phone or payload.driver_name):
             existing_phone = (order.get("driver_phone") or "").strip()
             new_phone = (payload.driver_phone or "").strip()
-            if existing_phone and existing_phone != new_phone and order.get("status") == "OUT_FOR_DELIVERY":
+            if existing_phone and new_phone and existing_phone != new_phone and order.get("status") == "OUT_FOR_DELIVERY":
                 raise HTTPException(
                     status_code=409,
                     detail=f"This delivery is already assigned to rider {order.get('driver_name', 'another partner')}."
@@ -223,9 +223,12 @@ def start_delivery(order_id: str, payload: Optional[AssignDriverRequest] = None)
 
         update_data = {"status": "OUT_FOR_DELIVERY"}
         if payload:
-            update_data["driver_name"] = payload.driver_name
-            update_data["driver_phone"] = payload.driver_phone
-            update_data["driver_vehicle"] = payload.driver_vehicle
+            if payload.driver_name:
+                update_data["driver_name"] = payload.driver_name
+            if payload.driver_phone:
+                update_data["driver_phone"] = payload.driver_phone
+            if payload.driver_vehicle:
+                update_data["driver_vehicle"] = payload.driver_vehicle
             
         res = supabase_client.table("orders").update(update_data).eq("id", order["id"]).execute()
         return {"success": True, "message": "Order is out for delivery", "order": enrich_order_ticket(res.data[0])}

@@ -1,8 +1,8 @@
-from fastapi import APIRouter, HTTPException, Header, Query
+from fastapi import APIRouter, BackgroundTasks, HTTPException, Header, Query
 from typing import List, Optional
 import uuid
 import random
-from datetime import datetime
+from datetime import datetime, timezone
 from app.models.schemas import OrderCreate, OrderSchema, TrackingStep
 from app.database import MOCK_SERVICES, supabase_client
 from app.services.sms_service import sms_service
@@ -54,12 +54,28 @@ def list_orders(x_user_id: Optional[str] = Header(None, alias="X-User-Id")):
 @router.post("", response_model=OrderSchema)
 def create_order(
     payload: OrderCreate,
+    background_tasks: BackgroundTasks,
     x_user_id: Optional[str] = Header(None, alias="X-User-Id")
 ):
     """Places a new order and stores it in Supabase."""
     if not x_user_id:
         raise HTTPException(status_code=401, detail="Authentication required to place an order.")
     _require_supabase()
+
+    # Ensure customer profile exists (prevents Postgres FK failure on first booking)
+    address_snap = payload.address_snapshot or {}
+    try:
+        prof = supabase_client.table("profiles").select("id").eq("id", x_user_id).limit(1).execute()
+        if not prof.data:
+            supabase_client.table("profiles").insert({
+                "id": x_user_id,
+                "full_name": address_snap.get("name") or address_snap.get("full_name") or "IRON 1 Customer",
+                "phone_number": address_snap.get("phone") or "",
+                "email": "",
+                "wallet_balance": 0.0,
+            }).execute()
+    except Exception as prof_err:
+        print(f"[ORDER PROFILE NOTICE] Non-blocking profile sync notice: {prof_err}")
 
     # Resolve service name if not provided
     service_name = payload.service_name or "Steam Iron"
@@ -70,9 +86,13 @@ def create_order(
                 break
 
     order_id = str(uuid.uuid4())
+    order_number = f"IRN-{random.randint(10000, 99999)}"
+    delivery_otp = f"{random.randint(1000, 9999)}"
+    now_iso = datetime.now(timezone.utc).isoformat()
 
     order_data = {
         "id": order_id,
+        "order_number": order_number,
         "user_id": x_user_id,
         "service_id": payload.service_id,
         "service_name": service_name,
@@ -91,6 +111,10 @@ def create_order(
         "coupon_code": payload.coupon_code,
         "payment_method": payload.payment_method,
         "payment_status": "PENDING" if payload.payment_method == "COD" else "PAID",
+        "delivery_otp": delivery_otp,
+        "driver_name": "",
+        "driver_phone": "",
+        "created_at": now_iso,
     }
 
     created_order = order_data
@@ -130,19 +154,16 @@ def create_order(
     except Exception:
         new_order = {**created_order, "items": [i.model_dump() for i in payload.items]}
 
-    # Trigger SMS notification (non-blocking)
+    # Trigger SMS notification cleanly via BackgroundTasks
     try:
-        address_snap = payload.address_snapshot or {}
         user_phone = address_snap.get("phone") or ""
         if user_phone:
-            import asyncio
-            asyncio.create_task(
-                sms_service.send_order_confirmation(
-                    user_phone,
-                    new_order.get("order_number", order_id),
-                    payload.pickup_date,
-                    payload.pickup_slot
-                )
+            background_tasks.add_task(
+                sms_service.send_order_confirmation,
+                user_phone,
+                new_order.get("order_number", order_id),
+                payload.pickup_date,
+                payload.pickup_slot,
             )
     except Exception as e:
         print(f"SMS trigger error (non-critical): {e}")
@@ -262,7 +283,11 @@ def get_order_timeline(order_id: str, x_user_id: Optional[str] = Header(None, al
 
 
 @router.post("/{order_id}/advance_status")
-def advance_order_status(order_id: str, x_user_id: Optional[str] = Header(None, alias="X-User-Id")):
+def advance_order_status(
+    order_id: str,
+    background_tasks: BackgroundTasks,
+    x_user_id: Optional[str] = Header(None, alias="X-User-Id")
+):
     """
     Advances an order to the next status step.
     Restricted to the order's own user for security.
@@ -311,14 +336,12 @@ def advance_order_status(order_id: str, x_user_id: Optional[str] = Header(None, 
             address_res = supabase_client.table("orders").select("address_snapshot").eq("id", order["id"]).single().execute()
             user_phone = (address_res.data or {}).get("address_snapshot", {}).get("phone", "")
             if user_phone:
-                import asyncio
-                asyncio.create_task(
-                    sms_service.send_delivery_otp(
-                        phone=user_phone,
-                        order_number=order.get("order_number", order_id),
-                        delivery_otp=order.get("delivery_otp", ""),
-                        driver_name=order.get("driver_name") or "Your rider"
-                    )
+                background_tasks.add_task(
+                    sms_service.send_delivery_otp,
+                    phone=user_phone,
+                    order_number=order.get("order_number", order_id),
+                    delivery_otp=order.get("delivery_otp", ""),
+                    driver_name=order.get("driver_name") or "Your rider",
                 )
         except Exception as err:
             print(f"Delivery SMS notice (non-critical): {err}")

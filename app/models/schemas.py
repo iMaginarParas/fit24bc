@@ -51,7 +51,7 @@ class AddressSchema(AddressBase):
     created_at: Optional[datetime] = None
 
 class OrderItemCreate(BaseModel):
-    item_id: str
+    item_id: Optional[str] = None
     item_name: str
     quantity: int
     unit_price: float
@@ -76,35 +76,35 @@ class OrderCreate(BaseModel):
 
 class OrderSchema(BaseModel):
     id: str
-    order_number: str
+    order_number: str = ""
     user_id: Optional[str] = None
-    service_id: str
+    service_id: Optional[str] = "steam_press"
     service_name: Optional[str] = None
     status: str # PLACED, PICKUP_SCHEDULED, PICKED_UP, STEAM_IRONING, QUALITY_CHECK, OUT_FOR_DELIVERY, DELIVERED
-    pickup_date: str
-    pickup_slot: str
+    pickup_date: Optional[str] = "Today"
+    pickup_slot: Optional[str] = "ASAP"
     delivery_date: Optional[str] = None
     delivery_slot: Optional[str] = None
-    delivery_speed: str
+    delivery_speed: str = "REGULAR"
     address_snapshot: Optional[Dict[str, Any]] = None
     special_instructions: Optional[str] = None
-    subtotal: float
-    discount: float
-    delivery_fee: float
-    total_amount: float
+    subtotal: float = 0.0
+    discount: float = 0.0
+    delivery_fee: float = 0.0
+    total_amount: float = 0.0
     coupon_code: Optional[str] = None
-    payment_method: str
-    payment_status: str
-    delivery_otp: str
-    driver_name: str
-    driver_phone: str
+    payment_method: str = "COD"
+    payment_status: str = "PENDING"
+    delivery_otp: Optional[str] = None
+    driver_name: Optional[str] = None
+    driver_phone: Optional[str] = None
     driver_vehicle: Optional[str] = None
     bag_tag: Optional[str] = None
     qr_code: Optional[str] = None
     picked_up_count: Optional[int] = None
     picked_up_at: Optional[datetime] = None
     pickup_notes: Optional[str] = None
-    created_at: datetime
+    created_at: Optional[datetime] = None
     items: List[OrderItemCreate] = []
 
 class CouponSchema(BaseModel):
@@ -119,8 +119,8 @@ class CouponSchema(BaseModel):
 
 class UserProfile(BaseModel):
     id: str
-    full_name: str
-    phone_number: str
+    full_name: Optional[str] = ""
+    phone_number: Optional[str] = ""
     email: Optional[str] = None
     wallet_balance: float = 0.0
     created_at: Optional[datetime] = None

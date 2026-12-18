@@ -25,6 +25,12 @@ class TestSmsRequest(BaseModel):
     message: str
 
 
+class ProfileUpdateRequest(BaseModel):
+    full_name: Optional[str] = None
+    email: Optional[str] = None
+    phone_number: Optional[str] = None
+
+
 class AuthResponse(BaseModel):
     success: bool
     token: str
@@ -183,24 +189,36 @@ def get_profile(x_user_id: str = Header(..., alias="X-User-Id")):
 def update_profile(
     x_user_id: str = Header(..., alias="X-User-Id"),
     full_name: Optional[str] = None,
-    email: Optional[str] = None
+    email: Optional[str] = None,
+    payload: Optional[ProfileUpdateRequest] = None,
 ):
     """
-    Updates the authenticated user's profile in Supabase.
+    Updates the authenticated user's profile in Supabase (supports query params or JSON body).
     """
     if not supabase_client:
         raise HTTPException(status_code=503, detail="Database not connected.")
     update_data: Dict[str, Any] = {}
-    if full_name:
-        update_data["full_name"] = full_name.strip()
-    if email:
-        update_data["email"] = email.strip()
+    eff_name = (payload.full_name if payload and payload.full_name is not None else full_name)
+    eff_email = (payload.email if payload and payload.email is not None else email)
+    eff_phone = (payload.phone_number if payload and payload.phone_number is not None else None)
+    if eff_name is not None:
+        update_data["full_name"] = eff_name.strip()
+    if eff_email is not None:
+        update_data["email"] = eff_email.strip()
+    if eff_phone is not None:
+        update_data["phone_number"] = eff_phone.strip()
     if not update_data:
         raise HTTPException(status_code=400, detail="No fields to update.")
     try:
         res = supabase_client.table("profiles").update(update_data).eq("id", x_user_id).execute()
         if not res.data:
-            raise HTTPException(status_code=404, detail="Profile not found.")
+            res = supabase_client.table("profiles").insert({
+                "id": x_user_id,
+                "full_name": update_data.get("full_name", ""),
+                "phone_number": update_data.get("phone_number", ""),
+                "email": update_data.get("email", ""),
+                "wallet_balance": 0.0,
+            }).execute()
         p = res.data[0]
         return UserProfile(
             id=p["id"],
