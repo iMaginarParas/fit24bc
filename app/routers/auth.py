@@ -6,6 +6,7 @@ from app.database import supabase_client
 from app.services.sms_service import sms_service
 from app.services.otp_service import otp_service
 from app.config import settings
+from app.utils.ops_store import format_indian_phone, phone_last10
 import uuid
 
 router = APIRouter(prefix="/auth", tags=["Authentication & User"])
@@ -105,26 +106,39 @@ def verify_otp(payload: VerifyOtpRequest):
     if not supabase_client:
         raise HTTPException(status_code=503, detail="Database not connected. Please configure Supabase credentials.")
 
-    # Look up or create user profile in Supabase
-    user_id = str(uuid.uuid5(uuid.NAMESPACE_DNS, phone))
+    # Look up or create user profile consistently across phone formatting variants
+    digits10 = phone_last10(phone)
+    canonical_phone = format_indian_phone(phone) or phone
+    seed_key = f"+91{digits10}" if len(digits10) == 10 else phone
+    user_id = str(uuid.uuid5(uuid.NAMESPACE_DNS, seed_key))
     user_name = ""
     user_email = ""
     wallet = 0.0
 
     if supabase_client:
         try:
-            res = supabase_client.table("profiles").select("*").eq("phone_number", phone).execute()
-            if res.data:
-                profile = res.data[0]
+            candidates = list({
+                phone,
+                canonical_phone,
+                digits10,
+                f"+91{digits10}" if len(digits10) == 10 else phone,
+                f"91{digits10}" if len(digits10) == 10 else phone,
+            })
+            res = supabase_client.table("profiles").select("*").in_("phone_number", [c for c in candidates if c]).execute()
+            matched_profiles = res.data or []
+            if matched_profiles:
+                matched_profiles.sort(
+                    key=lambda p: (0 if (p.get("full_name") or "").strip() else 1, str(p.get("created_at") or ""))
+                )
+                profile = matched_profiles[0]
                 user_id = profile.get("id") or user_id
                 user_name = profile.get("full_name") or ""
                 user_email = profile.get("email") or ""
                 wallet = float(profile.get("wallet_balance", 0.0))
             else:
-                # New user — create profile in Supabase
                 new_user = {
                     "id": user_id,
-                    "phone_number": phone,
+                    "phone_number": canonical_phone,
                     "full_name": "",
                     "email": "",
                     "wallet_balance": 0.00

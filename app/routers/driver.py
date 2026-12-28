@@ -10,6 +10,7 @@ from app.utils.qr_ticket import (
     persist_pickup_ticket,
     trace_order_in_supabase,
 )
+from app.utils.ops_store import format_indian_phone, phone_last10, upsert_driver_directory
 
 router = APIRouter(prefix="/driver", tags=["Driver & Logistics"])
 
@@ -32,6 +33,15 @@ class AssignDriverRequest(BaseModel):
     driver_name: Optional[str] = None
     driver_phone: Optional[str] = None
     driver_vehicle: Optional[str] = "Motorcycle"
+
+
+class RegisterDriverProfile(BaseModel):
+    name: str
+    phone: str
+    vehicle: Optional[str] = "Motorcycle"
+    zone: Optional[str] = "Metro Operations"
+    franchise_id: Optional[str] = None
+    status: Optional[str] = "ONLINE"
 
 
 def _require_supabase():
@@ -67,22 +77,24 @@ def get_driver_orders(
         res = query.order("created_at", desc=True).limit(50).execute()
         orders = res.data or []
 
-        # Single Rider Isolation:
+        # Single Rider Isolation (normalized by 10-digit phone so spacing/+91 never hides tasks):
         # If driver_phone is supplied, exclude orders already claimed by other drivers.
         if driver_phone:
+            clean_digits = phone_last10(driver_phone)
             clean_phone = driver_phone.strip()
             filtered = []
             for o in orders:
-                assigned_to = (o.get("driver_phone") or "").strip()
-                status = o.get("status")
-                # Completed tab: only show orders completed by this driver
+                assigned_raw = (o.get("driver_phone") or "").strip()
+                assigned_digits = phone_last10(assigned_raw)
+                matches_me = (
+                    (bool(clean_digits) and assigned_digits == clean_digits)
+                    or (assigned_raw == clean_phone)
+                )
                 if tab == "completed":
-                    if assigned_to == clean_phone:
+                    if matches_me:
                         filtered.append(o)
-                # Pickups / Deliveries / Active:
-                # Show if unassigned (available to claim) OR assigned specifically to this driver
                 else:
-                    if not assigned_to or assigned_to == clean_phone:
+                    if not assigned_raw or matches_me:
                         filtered.append(o)
             return enrich_orders_list(filtered)
 
@@ -102,10 +114,10 @@ def accept_pickup(order_id: str, payload: AssignDriverRequest):
             raise HTTPException(status_code=404, detail="Order not found")
         order = existing.data[0]
         
-        # Enforce single-rider exclusivity: Reject if already taken by another rider
+        # Enforce single-rider exclusivity using normalized phone digits
         existing_phone = (order.get("driver_phone") or "").strip()
-        new_phone = (payload.driver_phone or "").strip()
-        if existing_phone and existing_phone != new_phone:
+        new_phone = format_indian_phone(payload.driver_phone) or (payload.driver_phone or "").strip()
+        if existing_phone and phone_last10(existing_phone) != phone_last10(new_phone):
             raise HTTPException(
                 status_code=409,
                 detail=f"This order is already claimed by rider {order.get('driver_name', 'another rider')}."
@@ -114,10 +126,16 @@ def accept_pickup(order_id: str, payload: AssignDriverRequest):
         update_data = {
             "status": "PICKUP_SCHEDULED",
             "driver_name": payload.driver_name,
-            "driver_phone": payload.driver_phone,
+            "driver_phone": new_phone,
             "driver_vehicle": payload.driver_vehicle or "Motorcycle"
         }
         res = supabase_client.table("orders").update(update_data).eq("id", order["id"]).execute()
+        upsert_driver_directory(
+            supabase_client,
+            name=payload.driver_name or "Rider",
+            phone=new_phone,
+            vehicle=payload.driver_vehicle,
+        )
         return {"success": True, "message": "Pickup assigned to rider exclusively", "order": enrich_order_ticket(res.data[0])}
     except HTTPException:
         raise
@@ -157,7 +175,14 @@ def confirm_pickup(order_id: str, payload: PickupConfirmation):
         if payload.driver_name:
             base_updates["driver_name"] = payload.driver_name
         if payload.driver_phone:
-            base_updates["driver_phone"] = payload.driver_phone
+            norm_phone = format_indian_phone(payload.driver_phone)
+            base_updates["driver_phone"] = norm_phone
+            upsert_driver_directory(
+                supabase_client,
+                name=payload.driver_name or "Rider",
+                phone=norm_phone,
+                vehicle=payload.driver_vehicle,
+            )
         if payload.driver_vehicle:
             base_updates["driver_vehicle"] = payload.driver_vehicle
 
@@ -271,6 +296,24 @@ def verify_delivery(order_id: str, payload: VerifyDeliveryOtp):
         raise
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
+
+
+@router.post("/register")
+def register_driver_profile(payload: RegisterDriverProfile):
+    """Registers or updates a rider in the central Fleet directory (used by Driver App & Admin)."""
+    _require_supabase()
+    rec = upsert_driver_directory(
+        supabase_client,
+        name=payload.name,
+        phone=payload.phone,
+        vehicle=payload.vehicle,
+        zone=payload.zone,
+        franchise_id=payload.franchise_id,
+        status=payload.status or "ONLINE",
+    )
+    if not rec:
+        raise HTTPException(status_code=400, detail="Valid driver phone and name are required")
+    return {"success": True, "driver": rec}
 
 
 @router.get("/stats")

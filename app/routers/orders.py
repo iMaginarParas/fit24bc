@@ -11,6 +11,7 @@ from app.utils.qr_ticket import (
     enrich_orders_list,
     trace_order_in_supabase,
 )
+from app.utils.ops_store import phone_last10
 
 router = APIRouter(prefix="/orders", tags=["Orders & Bookings"])
 
@@ -34,18 +35,30 @@ def _require_supabase():
 
 @router.get("", response_model=List[OrderSchema])
 def list_orders(x_user_id: Optional[str] = Header(None, alias="X-User-Id")):
-    """Returns all orders for the authenticated user. Returns empty list if not logged in."""
+    """Returns all orders for the authenticated user (matching any sibling profiles with the same phone)."""
     if not x_user_id:
         return []
     _require_supabase()
     try:
-        res = (
-            supabase_client.table("orders")
-            .select("*, items:order_items(*)")
-            .eq("user_id", x_user_id)
-            .order("created_at", desc=True)
-            .execute()
-        )
+        user_ids = [x_user_id]
+        try:
+            me = supabase_client.table("profiles").select("phone_number").eq("id", x_user_id).limit(1).execute()
+            my_phone = ((me.data or [{}])[0]).get("phone_number") if me.data else ""
+            d10 = phone_last10(my_phone)
+            if len(d10) == 10:
+                all_profs = supabase_client.table("profiles").select("id, phone_number").execute()
+                for p in (all_profs.data or []):
+                    if phone_last10(p.get("phone_number")) == d10 and p.get("id") not in user_ids:
+                        user_ids.append(p["id"])
+        except Exception:
+            pass
+
+        query = supabase_client.table("orders").select("*, items:order_items(*)")
+        if len(user_ids) > 1:
+            query = query.in_("user_id", user_ids)
+        else:
+            query = query.eq("user_id", x_user_id)
+        res = query.order("created_at", desc=True).execute()
         return enrich_orders_list(res.data or [])
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))

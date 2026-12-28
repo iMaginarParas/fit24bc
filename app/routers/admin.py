@@ -1,7 +1,8 @@
 from fastapi import APIRouter, HTTPException, Query, Body
 from typing import List, Optional
 from pydantic import BaseModel
-from datetime import datetime
+from datetime import datetime, timezone
+import uuid
 from app.database import supabase_client, MOCK_SERVICES, MOCK_ITEMS, CATALOG_OVERRIDES, SERVICE_OVERRIDES
 from app.utils.qr_ticket import (
     enrich_order_ticket,
@@ -9,6 +10,13 @@ from app.utils.qr_ticket import (
     order_matches_lookup,
     parse_qr_lookup,
     trace_order_in_supabase,
+)
+from app.utils.ops_store import (
+    exec_with_table_fallback,
+    format_indian_phone,
+    get_merged_drivers,
+    phone_last10,
+    upsert_driver_directory,
 )
 
 router = APIRouter(prefix="/admin", tags=["Admin Control Center"])
@@ -26,7 +34,29 @@ class DriverRegisterPayload(BaseModel):
     name: str
     phone: str
     vehicle: str
+    zone: Optional[str] = "Metro Operations"
+    franchise_id: Optional[str] = None
+    status: Optional[str] = "ONLINE"
     is_active: bool = True
+
+
+class FranchisePayload(BaseModel):
+    franchise_code: Optional[str] = None
+    name: str
+    owner_name: str
+    owner_phone: str
+    owner_email: Optional[str] = ""
+    city: str = "Hyderabad"
+    zone: str = "Central Zone"
+    pincode: Optional[str] = ""
+    address: Optional[str] = ""
+    tier: str = "FLAGSHIP_HUB"
+    status: str = "ACTIVE"
+    royalty_percent: float = 12.0
+    setup_fee: float = 250000.0
+    monthly_capacity_pieces: int = 15000
+    linked_hub_id: Optional[str] = "HUB-HYD-CENTRAL"
+    notes: Optional[str] = ""
 
 
 def _require_supabase():
@@ -58,9 +88,17 @@ def get_admin_overview():
         cust_res = supabase_client.table("profiles").select("id", count="exact").execute()
         total_customers = cust_res.count or len(cust_res.data or []) or 0
 
-        # Dynamic active riders count from distinct assigned driver phones
-        distinct_riders = set((o.get("driver_phone") or "").strip() for o in all_orders if o.get("driver_phone"))
-        active_riders_online = len(distinct_riders)
+        # Dynamic active riders count including registered fleet + distinct assigned drivers
+        merged_drivers = get_merged_drivers(supabase_client, all_orders)
+        active_riders_online = len([d for d in merged_drivers if d.get("status") == "ONLINE"]) or len(merged_drivers)
+
+        franchises_res = exec_with_table_fallback(
+            supabase_client,
+            "franchises",
+            lambda t: t.select("id, status").execute(),
+        )
+        all_franchises = franchises_res.data or []
+        active_franchises = [f for f in all_franchises if f.get("status") == "ACTIVE"]
 
         return {
             "total_orders": total_orders,
@@ -70,7 +108,9 @@ def get_admin_overview():
             "total_revenue": round(total_revenue, 2),
             "total_customers": total_customers,
             "active_riders_online": active_riders_online,
-            "active_workshop_hubs": 1,
+            "active_workshop_hubs": max(1, len(active_franchises)),
+            "total_franchises": len(all_franchises),
+            "active_franchises_count": len(active_franchises),
             "status_breakdown": status_counts,
         }
     except Exception as e:
@@ -84,6 +124,8 @@ def get_admin_overview():
             "total_customers": 0,
             "active_riders_online": 0,
             "active_workshop_hubs": 1,
+            "total_franchises": 0,
+            "active_franchises_count": 0,
             "status_breakdown": {}
         }
 
@@ -152,9 +194,17 @@ def update_order(order_id: str, payload: OrderUpdatePayload):
         if payload.status:
             update_data["status"] = payload.status
         if payload.driver_name is not None:
-            update_data["driver_name"] = payload.driver_name
+            update_data["driver_name"] = payload.driver_name.strip()
         if payload.driver_phone is not None:
-            update_data["driver_phone"] = payload.driver_phone
+            norm_phone = format_indian_phone(payload.driver_phone)
+            update_data["driver_phone"] = norm_phone
+            if norm_phone:
+                upsert_driver_directory(
+                    supabase_client,
+                    name=payload.driver_name or "Rider",
+                    phone=norm_phone,
+                    vehicle=payload.driver_vehicle,
+                )
         if payload.driver_vehicle is not None:
             update_data["driver_vehicle"] = payload.driver_vehicle
         if payload.payment_status:
@@ -172,75 +222,77 @@ def update_order(order_id: str, payload: OrderUpdatePayload):
 
 @router.get("/drivers")
 def get_fleet_riders():
-    """Returns active delivery fleet riders with live metrics from real database orders."""
+    """Returns registered fleet riders merged with live order assignment metrics."""
     _require_supabase()
     try:
-        # Fetch riders assigned across orders
-        orders_res = (
-            supabase_client.table("orders")
-            .select("driver_name, driver_phone, driver_vehicle, status, total_amount")
-            .not_.is_("driver_phone", "null")
-            .execute()
-        )
-        all_driver_orders = orders_res.data or []
-
-        drivers_map = {}
-        for o in all_driver_orders:
-            phone = (o.get("driver_phone") or "").strip()
-            name = (o.get("driver_name") or "Delivery Partner").strip()
-            if not phone:
-                continue
-
-            if phone not in drivers_map:
-                drivers_map[phone] = {
-                    "id": f"DRV-{phone[-4:]}",
-                    "name": name,
-                    "phone": phone,
-                    "vehicle": o.get("driver_vehicle") or "Delivery Vehicle",
-                    "zone": "Hyd Metro Operations",
-                    "status": "OFFLINE",
-                    "active_tasks": 0,
-                    "rating": 4.9,
-                    "today_earnings": 0,
-                    "completed_trips": 0
-                }
-
-            st = o.get("status")
-            if st in ["PICKUP_SCHEDULED", "PICKED_UP", "STEAM_IRONING", "QUALITY_CHECK", "OUT_FOR_DELIVERY"]:
-                drivers_map[phone]["active_tasks"] += 1
-                drivers_map[phone]["status"] = "ONLINE"
-            elif st == "DELIVERED":
-                drivers_map[phone]["completed_trips"] += 1
-                amt = float(o.get("total_amount") or 0)
-                drivers_map[phone]["today_earnings"] += int(amt * 0.1) or 40
-
-        # Also inspect customer profiles for registered driver accounts
-        try:
-            prof_res = supabase_client.table("profiles").select("id, full_name, phone_number").execute()
-            for p in (prof_res.data or []):
-                p_phone = (p.get("phone_number") or "").strip()
-                p_name = (p.get("full_name") or "").strip()
-                if p_phone and "driver" in p_name.lower():
-                    if p_phone not in drivers_map:
-                        drivers_map[p_phone] = {
-                            "id": f"DRV-{p_phone[-4:]}",
-                            "name": p_name,
-                            "phone": p_phone,
-                            "vehicle": "Delivery Vehicle",
-                            "zone": "Hyd Metro Operations",
-                            "status": "ONLINE",
-                            "active_tasks": 0,
-                            "rating": 5.0,
-                            "today_earnings": 0,
-                            "completed_trips": 0
-                        }
-        except Exception as pe:
-            print(f"[ADMIN PROFILES DRIVER LOOKUP] {pe}")
-
-        return list(drivers_map.values())
+        return get_merged_drivers(supabase_client)
     except Exception as e:
         print(f"[ADMIN GET DRIVERS ERROR] {e}")
         return []
+
+
+@router.post("/drivers")
+def register_new_driver(payload: DriverRegisterPayload):
+    """Admin endpoint to onboard/register a new delivery rider into the fleet."""
+    _require_supabase()
+    rec = upsert_driver_directory(
+        supabase_client,
+        name=payload.name,
+        phone=payload.phone,
+        vehicle=payload.vehicle,
+        zone=payload.zone,
+        franchise_id=payload.franchise_id,
+        status=payload.status or "ONLINE",
+    )
+    if not rec:
+        raise HTTPException(status_code=400, detail="Valid rider name and phone number are required.")
+    return {"success": True, "message": f"Rider {rec['name']} registered in fleet", "driver": rec}
+
+
+@router.put("/drivers/{driver_id}")
+def update_registered_driver(driver_id: str, payload: DriverRegisterPayload):
+    """Updates an existing fleet rider's details or status."""
+    _require_supabase()
+    now_iso = datetime.now(timezone.utc).isoformat()
+    updates = {
+        "name": payload.name.strip(),
+        "phone": format_indian_phone(payload.phone) or payload.phone.strip(),
+        "vehicle": payload.vehicle.strip(),
+        "zone": (payload.zone or "Metro Operations").strip(),
+        "franchise_id": payload.franchise_id,
+        "status": payload.status or "ONLINE",
+        "is_active": payload.is_active,
+        "updated_at": now_iso,
+    }
+    res = exec_with_table_fallback(
+        supabase_client,
+        "drivers",
+        lambda t: t.update(updates).eq("id", driver_id).execute(),
+    )
+    if not res.data:
+        rec = upsert_driver_directory(
+            supabase_client,
+            name=updates["name"],
+            phone=updates["phone"],
+            vehicle=updates["vehicle"],
+            zone=updates["zone"],
+            franchise_id=updates["franchise_id"],
+            status=updates["status"],
+        )
+        return {"success": True, "driver": rec}
+    return {"success": True, "driver": res.data[0]}
+
+
+@router.delete("/drivers/{driver_id}")
+def remove_registered_driver(driver_id: str):
+    """Deactivates/removes a driver from the active fleet directory."""
+    _require_supabase()
+    exec_with_table_fallback(
+        supabase_client,
+        "drivers",
+        lambda t: t.delete().eq("id", driver_id).execute(),
+    )
+    return {"success": True, "message": "Rider removed from fleet"}
 
 
 @router.get("/hubs")
@@ -494,4 +546,149 @@ def admin_update_service(service_id: str, payload: ServicePackageCreateOrUpdate)
         "service": update_data,
         "db_persisted": db_persisted
     }
+
+
+# ============================================================
+# FRANCHISE NETWORK MANAGEMENT ENDPOINTS
+# ============================================================
+
+def _enrich_franchises(franchises: List[dict], orders: List[dict], drivers: List[dict]) -> List[dict]:
+    enriched = []
+    for fr in franchises:
+        rec = dict(fr)
+        city_l = (rec.get("city") or "").strip().lower()
+        pincode = (rec.get("pincode") or "").strip()
+        fid = rec.get("id")
+        royalty_pct = float(rec.get("royalty_percent") or 12.0)
+
+        matched_orders = []
+        for o in orders:
+            addr = o.get("address_snapshot") or {}
+            o_city = (addr.get("city") or "").strip().lower()
+            o_pin = (addr.get("pincode") or "").strip()
+            if (pincode and o_pin == pincode) or (city_l and city_l in o_city):
+                matched_orders.append(o)
+
+        gross_rev = sum(float(o.get("total_amount") or 0) for o in matched_orders)
+        delivered_rev = sum(float(o.get("total_amount") or 0) for o in matched_orders if o.get("status") == "DELIVERED")
+        royalty_earned = round((gross_rev * royalty_pct) / 100.0, 2)
+        franchise_net = round(gross_rev - royalty_earned, 2)
+        active_cnt = len([o for o in matched_orders if o.get("status") not in ("DELIVERED", "CANCELLED")])
+        linked_drivers = [
+            d for d in drivers
+            if d.get("franchise_id") == fid or (city_l and city_l in (d.get("zone") or "").lower())
+        ]
+
+        rec["orders_count"] = len(matched_orders)
+        rec["active_orders_count"] = active_cnt
+        rec["gross_revenue"] = round(gross_rev, 2)
+        rec["delivered_revenue"] = round(delivered_rev, 2)
+        rec["royalty_earned"] = royalty_earned
+        rec["franchise_payout"] = franchise_net
+        rec["drivers_count"] = len(linked_drivers)
+        enriched.append(rec)
+    return enriched
+
+
+@router.get("/franchises")
+def admin_list_franchises():
+    """Returns all IRON 1 Franchise partners with live city/pincode order & royalty analytics."""
+    _require_supabase()
+    fr_res = exec_with_table_fallback(
+        supabase_client,
+        "franchises",
+        lambda t: t.select("*").order("created_at", desc=True).execute(),
+    )
+    franchises = fr_res.data or []
+    try:
+        orders = (supabase_client.table("orders").select("id, status, total_amount, address_snapshot").execute().data or [])
+    except Exception:
+        orders = []
+    drivers = get_merged_drivers(supabase_client)
+    return _enrich_franchises(franchises, orders, drivers)
+
+
+@router.post("/franchises")
+def admin_create_franchise(payload: FranchisePayload):
+    """Creates/onboards a new Franchise Partner."""
+    _require_supabase()
+    now_iso = datetime.now(timezone.utc).isoformat()
+    city_code = (payload.city or "IND").strip()[:3].upper()
+    code = (payload.franchise_code or f"FRN-{city_code}-{uuid.uuid4().hex[:3].upper()}").strip().upper()
+    fid = code.lower()
+    record = {
+        "id": fid,
+        "franchise_code": code,
+        "name": payload.name.strip(),
+        "owner_name": payload.owner_name.strip(),
+        "owner_phone": format_indian_phone(payload.owner_phone) or payload.owner_phone.strip(),
+        "owner_email": (payload.owner_email or "").strip(),
+        "city": payload.city.strip(),
+        "zone": payload.zone.strip(),
+        "pincode": (payload.pincode or "").strip(),
+        "address": (payload.address or "").strip(),
+        "tier": payload.tier,
+        "status": payload.status,
+        "royalty_percent": payload.royalty_percent,
+        "setup_fee": payload.setup_fee,
+        "monthly_capacity_pieces": payload.monthly_capacity_pieces,
+        "linked_hub_id": payload.linked_hub_id or f"HUB-{city_code}-01",
+        "notes": (payload.notes or "").strip(),
+        "created_at": now_iso,
+        "updated_at": now_iso,
+    }
+    res = exec_with_table_fallback(
+        supabase_client,
+        "franchises",
+        lambda t: t.insert(record).execute(),
+    )
+    created = res.data[0] if res.data else record
+    return {"success": True, "message": f"Franchise '{payload.name}' onboarded", "franchise": created}
+
+
+@router.put("/franchises/{franchise_id}")
+def admin_update_franchise(franchise_id: str, payload: FranchisePayload):
+    """Updates an existing Franchise Partner."""
+    _require_supabase()
+    now_iso = datetime.now(timezone.utc).isoformat()
+    updates = {
+        "name": payload.name.strip(),
+        "owner_name": payload.owner_name.strip(),
+        "owner_phone": format_indian_phone(payload.owner_phone) or payload.owner_phone.strip(),
+        "owner_email": (payload.owner_email or "").strip(),
+        "city": payload.city.strip(),
+        "zone": payload.zone.strip(),
+        "pincode": (payload.pincode or "").strip(),
+        "address": (payload.address or "").strip(),
+        "tier": payload.tier,
+        "status": payload.status,
+        "royalty_percent": payload.royalty_percent,
+        "setup_fee": payload.setup_fee,
+        "monthly_capacity_pieces": payload.monthly_capacity_pieces,
+        "linked_hub_id": payload.linked_hub_id,
+        "notes": (payload.notes or "").strip(),
+        "updated_at": now_iso,
+    }
+    if payload.franchise_code:
+        updates["franchise_code"] = payload.franchise_code.strip().upper()
+    res = exec_with_table_fallback(
+        supabase_client,
+        "franchises",
+        lambda t: t.update(updates).eq("id", franchise_id).execute(),
+    )
+    if not res.data:
+        raise HTTPException(status_code=404, detail="Franchise not found")
+    return {"success": True, "message": f"Franchise '{payload.name}' updated", "franchise": res.data[0]}
+
+
+@router.delete("/franchises/{franchise_id}")
+def admin_delete_franchise(franchise_id: str):
+    """Deletes a Franchise Partner."""
+    _require_supabase()
+    exec_with_table_fallback(
+        supabase_client,
+        "franchises",
+        lambda t: t.delete().eq("id", franchise_id).execute(),
+    )
+    return {"success": True, "message": "Franchise removed"}
 

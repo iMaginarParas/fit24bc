@@ -8,6 +8,7 @@ from app.utils.qr_ticket import (
     enrich_orders_list,
     trace_order_in_supabase,
 )
+from app.utils.ops_store import format_indian_phone, get_merged_drivers, upsert_driver_directory
 
 router = APIRouter(prefix="/vendor", tags=["Store & Workshop Operations"])
 
@@ -145,9 +146,10 @@ def assign_rider(order_id: str, payload: AssignRiderRequest):
         cur = supabase_client.table("orders").select("status").or_(f"id.eq.{order_id},order_number.eq.{order_id}").limit(1).execute()
         current_status = cur.data[0]["status"] if cur.data else None
         
+        norm_phone = format_indian_phone(payload.driver_phone) or payload.driver_phone.strip()
         update_data = {
-            "driver_name": payload.driver_name,
-            "driver_phone": payload.driver_phone,
+            "driver_name": payload.driver_name.strip(),
+            "driver_phone": norm_phone,
             "driver_vehicle": payload.driver_vehicle or "Motorcycle"
         }
         if current_status == "PLACED":
@@ -156,11 +158,24 @@ def assign_rider(order_id: str, payload: AssignRiderRequest):
         res = supabase_client.table("orders").update(update_data).or_(f"id.eq.{order_id},order_number.eq.{order_id}").execute()
         if not res.data:
             raise HTTPException(status_code=404, detail="Order not found")
+        upsert_driver_directory(
+            supabase_client,
+            name=update_data["driver_name"],
+            phone=norm_phone,
+            vehicle=update_data["driver_vehicle"],
+        )
         return {"success": True, "message": "Rider assigned successfully", "order": enrich_order_ticket(res.data[0])}
     except HTTPException:
         raise
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
+
+
+@router.get("/drivers")
+def get_vendor_available_drivers():
+    """Returns registered & active fleet riders for 1-tap Workshop rider assignment."""
+    _require_supabase()
+    return get_merged_drivers(supabase_client)
 
 
 @router.get("/metrics")

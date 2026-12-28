@@ -221,3 +221,56 @@ class ApiEndpointsE2ETests(unittest.TestCase):
 
         # Clean delete address
         self.assertEqual(self.client.delete(f"/api/v1/addresses/{addr_id}", headers=headers).status_code, 200)
+
+        # 6. Canonical phone login reuses the exact same user_id & order history
+        with patch("app.routers.auth.sms_service.send_otp_sms", new=AsyncMock(return_value={"success": True, "provider": "MockSMS"})):
+            alt_phone = "9999912345"  # bare 10 digits instead of +91 prefix
+            otp_service._store.clear()
+            r_otp2 = self.client.post("/api/v1/auth/send-otp", json={"phone_number": alt_phone})
+            self.assertEqual(r_otp2.status_code, 200)
+            issued2 = otp_service._store[otp_service._normalize_phone(alt_phone)]["otp"]
+            ok_ver2 = self.client.post("/api/v1/auth/verify-otp", json={"phone_number": alt_phone, "otp": issued2})
+            self.assertEqual(ok_ver2.status_code, 200)
+            self.assertEqual(ok_ver2.json()["user"]["id"], user_id)
+
+        # 7. Driver Onboarding + Vendor Driver List + Franchise Model CRUD
+        r_drv = self.client.post(
+            "/api/v1/admin/drivers",
+            json={"name": "Vikram Rathore", "phone": "9112233445", "vehicle": "Activa 6G", "zone": "Kota South"},
+        )
+        self.assertEqual(r_drv.status_code, 200)
+        self.assertEqual(r_drv.json()["driver"]["phone"], "+91 9112233445")
+        v_drivers = self.client.get("/api/v1/vendor/drivers").json()
+        self.assertTrue(any(d.get("name") == "Vikram Rathore" for d in v_drivers))
+
+        r_fr_create = self.client.post(
+            "/api/v1/admin/franchises",
+            json={
+                "franchise_code": "FRN-JPR-01",
+                "name": "IRON 1 Jaipur Vaishali Hub",
+                "owner_name": "Rohit Mathur",
+                "owner_phone": "9829000111",
+                "city": "Jaipur",
+                "zone": "Vaishali Nagar",
+                "pincode": "302021",
+                "royalty_percent": 12.0,
+            },
+        )
+        self.assertEqual(r_fr_create.status_code, 200)
+        fr_list = self.client.get("/api/v1/admin/franchises").json()
+        self.assertTrue(any(f.get("franchise_code") == "FRN-JPR-01" for f in fr_list))
+        self.assertEqual(
+            self.client.put(
+                "/api/v1/admin/franchises/frn-jpr-01",
+                json={
+                    "name": "IRON 1 Jaipur Master Hub",
+                    "owner_name": "Rohit Mathur",
+                    "owner_phone": "9829000111",
+                    "city": "Jaipur",
+                    "zone": "Vaishali Nagar",
+                    "status": "ACTIVE",
+                },
+            ).status_code,
+            200,
+        )
+        self.assertEqual(self.client.delete("/api/v1/admin/franchises/frn-jpr-01").status_code, 200)
