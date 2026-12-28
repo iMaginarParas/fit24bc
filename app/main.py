@@ -36,8 +36,10 @@ app.include_router(driver.router, prefix=settings.API_PREFIX)
 app.include_router(vendor.router, prefix=settings.API_PREFIX)
 app.include_router(admin.router, prefix=settings.API_PREFIX)
 
-# Mount Admin Dashboard Web App
-admin_dir = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", "admin"))
+# Mount Admin Dashboard Web App (prefer bundled backend/admin for container deploys, else repo root ../admin)
+_bundled_admin = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "admin"))
+_repo_admin = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", "admin"))
+admin_dir = _bundled_admin if os.path.exists(_bundled_admin) else _repo_admin
 if os.path.exists(admin_dir):
     app.mount("/admin", StaticFiles(directory=admin_dir, html=True), name="admin")
 

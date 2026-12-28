@@ -1,0 +1,1164 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>IRON 1 — Super Admin Command Center (Customer • Driver • Vendor)</title>
+  <meta name="description"
+    content="Central command and operations administration portal for IRON 1 Professional Laundry & Fabric Care ecosystem.">
+
+  <!-- Google Fonts: Inter & Outfit -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link
+    href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Outfit:wght@600;700;800&display=swap"
+    rel="stylesheet">
+
+  <!-- FontAwesome Icons -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+
+  <!-- Custom Styling -->
+  <link rel="stylesheet" href="css/admin.css">
+</head>
+
+<body>
+
+  <!-- 0. Authentication Gate Overlay -->
+  <div id="authGateModal" class="auth-gate-overlay">
+    <div class="auth-card">
+      <div class="auth-header">
+        <div class="auth-brand-icon">
+          <i class="fa-solid fa-shirt"></i>
+        </div>
+        <h2 class="auth-title">IRON 1 Admin Portal</h2>
+        <p class="auth-subtitle">Operations Command Center • Secured Access</p>
+      </div>
+
+      <!-- Auth Form (Mode 1: Master Admin Passkey) -->
+      <form id="adminLoginForm">
+        <!-- Error / Info Alert -->
+        <div id="authAlert" class="auth-alert">
+          <i class="fa-solid fa-circle-exclamation"></i>
+          <span id="authAlertText">Authentication error</span>
+        </div>
+
+        <!-- Master Passkey Field -->
+        <div class="auth-input-wrapper">
+          <i class="fa-solid fa-key auth-input-icon"></i>
+          <input type="password" id="authSecretInput" class="form-control" placeholder="Enter Master Admin Passkey"
+            required autocomplete="current-password">
+          <button type="button" id="togglePasswordVisibility" class="auth-toggle-pwd" title="Toggle visibility">
+            <i class="fa-solid fa-eye" id="pwdEyeIcon"></i>
+          </button>
+        </div>
+
+        <!-- Remember Me Row -->
+        <div class="auth-remember-row">
+          <label for="authRememberMe">
+            <input type="checkbox" id="authRememberMe" checked>
+            <span>Stay signed in on this device</span>
+          </label>
+        </div>
+
+        <!-- Submit Button -->
+        <button type="submit" id="authSubmitBtn" class="auth-submit-btn">
+          <i class="fa-solid fa-arrow-right-to-bracket"></i>
+          <span id="authBtnLabel">Access Command Center</span>
+        </button>
+      </form>
+
+      <div class="auth-footer">
+        <span>Protected by IRON 1 Security Protocol • v1.0.0</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- 1. Left Sidebar Navigation -->
+  <aside class="sidebar">
+    <div class="sidebar-header">
+      <div class="brand-icon-box">
+        <i class="fa-solid fa-shirt" style="color: #ffffff; font-size: 20px;"></i>
+      </div>
+      <div>
+        <div class="brand-title">IRON 1</div>
+        <div class="brand-tag">Ops Command Center</div>
+      </div>
+    </div>
+
+    <nav class="sidebar-nav">
+      <a class="nav-link active" data-tab="overviewTab">
+        <i class="fa-solid fa-chart-pie"></i>
+        <span>Overview & KPI</span>
+      </a>
+      <a class="nav-link" data-tab="ordersTab">
+        <i class="fa-solid fa-boxes-packing"></i>
+        <span>Customer Orders</span>
+      </a>
+      <a class="nav-link" data-tab="ridersTab">
+        <i class="fa-solid fa-motorcycle"></i>
+        <span>Driver & Logistics Fleet</span>
+      </a>
+      <a class="nav-link" data-tab="hubsTab">
+        <i class="fa-solid fa-industry"></i>
+        <span>Workshop & Hubs</span>
+      </a>
+      <a class="nav-link" data-tab="franchisesTab">
+        <i class="fa-solid fa-building-user"></i>
+        <span>Franchise Model</span>
+      </a>
+      <a class="nav-link" data-tab="packagesTab">
+        <i class="fa-solid fa-tags"></i>
+        <span>Packages & Prices</span>
+      </a>
+    </nav>
+
+    <div class="sidebar-footer">
+      <div class="system-badge">
+        <span class="pulse-dot"></span>
+        <span>Ecosystem Online</span>
+      </div>
+      <span style="font-size: 11px; color: var(--text-subtle);">v1.0.0</span>
+    </div>
+  </aside>
+
+  <!-- 2. Main Content Area -->
+  <div class="main-layout">
+
+    <!-- Topbar -->
+    <header class="topbar">
+      <div class="topbar-left">
+        <h1 class="page-title" id="pageTitle">Overview & Live Operations</h1>
+      </div>
+      <div class="topbar-right">
+        <button type="button" class="trace-qr-btn" id="topbarTraceQrBtn" onclick="openQrTraceModal()"
+          title="Scan or trace Bag QR Identity">
+          <i class="fa-solid fa-qrcode"></i> Trace Bag QR
+        </button>
+        <div class="backend-pill" id="backendStatusPill">
+          <span class="pulse-dot"></span> Live Connected
+        </div>
+        <button class="refresh-btn" id="refreshBtn">
+          <i class="fa-solid fa-arrows-rotate"></i> Refresh
+        </button>
+        <div class="admin-user-pill" id="adminUserPill">
+          <div class="admin-avatar"><i class="fa-solid fa-user-shield"></i></div>
+          <div class="admin-info">
+            <span class="admin-name" id="adminNameDisplay">Super Admin</span>
+            <span class="admin-role">Operations Desk</span>
+          </div>
+        </div>
+        <button class="logout-btn" id="logoutBtn" title="Sign out of Admin Dashboard">
+          <i class="fa-solid fa-arrow-right-from-bracket"></i> Logout
+        </button>
+      </div>
+    </header>
+
+    <main class="page-content">
+
+      <!-- ========================================== -->
+      <!-- TAB 1: OVERVIEW & COMMAND CENTER          -->
+      <!-- ========================================== -->
+      <section id="overviewTab" class="tab-pane active">
+
+        <!-- KPI Metrics Grid -->
+        <div class="kpi-grid">
+          <div class="kpi-card revenue">
+            <div class="kpi-header">
+              <span class="kpi-title">Gross Revenue</span>
+              <div class="kpi-icon" style="background: rgba(16, 185, 129, 0.15); color: var(--status-delivered);">
+                <i class="fa-solid fa-indian-rupee-sign"></i>
+              </div>
+            </div>
+            <div class="kpi-value" id="kpiRevenue">₹0</div>
+            <div class="kpi-subtext">Delivered & verified orders</div>
+          </div>
+
+          <div class="kpi-card orders">
+            <div class="kpi-header">
+              <span class="kpi-title">Total Orders</span>
+              <div class="kpi-icon" style="background: rgba(59, 130, 246, 0.15); color: var(--brand-blue);">
+                <i class="fa-solid fa-bag-shopping"></i>
+              </div>
+            </div>
+            <div class="kpi-value" id="kpiOrders">0</div>
+            <div class="kpi-subtext">Across all service lines</div>
+          </div>
+
+          <div class="kpi-card active-load">
+            <div class="kpi-header">
+              <span class="kpi-title">In-Flight Operations</span>
+              <div class="kpi-icon" style="background: rgba(245, 158, 11, 0.15); color: var(--status-transit);">
+                <i class="fa-solid fa-clock-rotate-left"></i>
+              </div>
+            </div>
+            <div class="kpi-value" id="kpiActive">0</div>
+            <div class="kpi-subtext">Pickup, Ironing & QC pipeline</div>
+          </div>
+
+          <div class="kpi-card" style="border-left: 4px solid var(--status-express);">
+            <div class="kpi-header">
+              <span class="kpi-title">6-Hour Express Rush</span>
+              <div class="kpi-icon" style="background: rgba(234, 88, 12, 0.15); color: var(--status-express);">
+                <i class="fa-solid fa-bolt"></i>
+              </div>
+            </div>
+            <div class="kpi-value" id="kpiExpress" style="color: var(--status-express);">0</div>
+            <div class="kpi-subtext">High priority SLA guarantees</div>
+          </div>
+
+          <div class="kpi-card riders">
+            <div class="kpi-header">
+              <span class="kpi-title">Active Fleet Riders</span>
+              <div class="kpi-icon" style="background: rgba(0, 180, 216, 0.15); color: var(--brand-cyan);">
+                <i class="fa-solid fa-motorcycle"></i>
+              </div>
+            </div>
+            <div class="kpi-value" id="kpiRiders">0</div>
+            <div class="kpi-subtext">Online in Hyderabad zones</div>
+          </div>
+
+          <div class="kpi-card hubs">
+            <div class="kpi-header">
+              <span class="kpi-title">Processing Hubs</span>
+              <div class="kpi-icon" style="background: rgba(139, 92, 246, 0.15); color: var(--status-pressing);">
+                <i class="fa-solid fa-industry"></i>
+              </div>
+            </div>
+            <div class="kpi-value" id="kpiHubs">1</div>
+            <div class="kpi-subtext">4.5 Bar German vacuum steam units</div>
+          </div>
+
+          <div class="kpi-card" style="border-left: 4px solid #10b981;">
+            <div class="kpi-header">
+              <span class="kpi-title">Franchise Partners</span>
+              <div class="kpi-icon" style="background: rgba(16, 185, 129, 0.15); color: #10b981;">
+                <i class="fa-solid fa-building-user"></i>
+              </div>
+            </div>
+            <div class="kpi-value" id="kpiFranchises" style="color: #6ee7b7;">0</div>
+            <div class="kpi-subtext">Active city & zone franchises</div>
+          </div>
+        </div>
+
+        <!-- Ecosystem 3-Pillar Status Overview -->
+        <h2 style="font-size: 18px; font-weight: 700; margin-bottom: 16px; color: #fff;">
+          Connected 3-Pillar Ecosystem
+        </h2>
+
+        <div class="ecosystem-summary">
+
+          <!-- Pillar 1: Customer Mobile App -->
+          <div class="eco-pillar" style="border-top: 3px solid var(--brand-blue);">
+            <div class="eco-pillar-header">
+              <div class="brand-icon-box" style="background: var(--brand-blue);">
+                <i class="fa-solid fa-mobile-screen" style="color: #fff;"></i>
+              </div>
+              <div>
+                <h3>Customer Mobile App</h3>
+                <span class="eco-badge" style="background: rgba(59, 130, 246, 0.2); color: #60a5fa;">Frontend
+                  (Flutter)</span>
+              </div>
+            </div>
+            <p style="font-size: 13px; color: var(--text-muted); margin-bottom: 16px;">
+              Doorstep steam press booking, itemized clothing catalog, 2-hour pickup slot selector, and live 7-stage
+              order tracking.
+            </p>
+            <div class="eco-stats-row">
+              <span class="label">App Package:</span>
+              <span class="val">com.runone.laundry</span>
+            </div>
+            <div class="eco-stats-row">
+              <span class="label">Release Binary:</span>
+              <span class="val" style="color: var(--status-delivered);"><i class="fa-brands fa-android"></i>
+                IRON1-release.apk (68.6 MB)</span>
+            </div>
+            <div class="eco-stats-row">
+              <span class="label">Doorstep Slots:</span>
+              <span class="val">10 AM - 12 PM • 2 PM - 4 PM</span>
+            </div>
+          </div>
+
+          <!-- Pillar 2: Driver Partner App -->
+          <div class="eco-pillar" style="border-top: 3px solid var(--brand-cyan);">
+            <div class="eco-pillar-header">
+              <div class="brand-icon-box" style="background: var(--brand-cyan);">
+                <i class="fa-solid fa-motorcycle" style="color: #fff;"></i>
+              </div>
+              <div>
+                <h3>Driver Partner App</h3>
+                <span class="eco-badge" style="background: rgba(0, 180, 216, 0.2); color: var(--brand-cyan);">Rider
+                  Fleet (Flutter)</span>
+              </div>
+            </div>
+            <p style="font-size: 13px; color: var(--text-muted); margin-bottom: 16px;">
+              Doorstep garment collection, bag tagging, Google Maps turn-by-turn navigation, customer phone dialer, and
+              4-digit Delivery OTP verification.
+            </p>
+            <div class="eco-stats-row">
+              <span class="label">App Package:</span>
+              <span class="val">com.iron1.driver</span>
+            </div>
+            <div class="eco-stats-row">
+              <span class="label">Release Binary:</span>
+              <span class="val" style="color: var(--status-delivered);"><i class="fa-brands fa-android"></i>
+                IRON1-Driver-release.apk (51.9 MB)</span>
+            </div>
+            <div class="eco-stats-row">
+              <span class="label">Security Protection:</span>
+              <span class="val">Mandatory Delivery OTP</span>
+            </div>
+          </div>
+
+          <!-- Pillar 3: Vendor & Workshop App -->
+          <div class="eco-pillar" style="border-top: 3px solid var(--status-pressing);">
+            <div class="eco-pillar-header">
+              <div class="brand-icon-box" style="background: var(--status-pressing);">
+                <i class="fa-solid fa-store" style="color: #fff;"></i>
+              </div>
+              <div>
+                <h3>Workshop & Store App</h3>
+                <span class="eco-badge" style="background: rgba(139, 92, 246, 0.2); color: #a78bfa;">Hub Manager
+                  (Flutter)</span>
+              </div>
+            </div>
+            <p style="font-size: 13px; color: var(--text-muted); margin-bottom: 16px;">
+              Workshop stage Kanban: Pressing unit queue, crease inspection, hanger bagging checklist, rider assignment,
+              and machinery monitoring.
+            </p>
+            <div class="eco-stats-row">
+              <span class="label">App Package:</span>
+              <span class="val">com.iron1.vendor</span>
+            </div>
+            <div class="eco-stats-row">
+              <span class="label">Release Binary:</span>
+              <span class="val" style="color: var(--status-delivered);"><i class="fa-brands fa-android"></i>
+                IRON1-Vendor-release.apk (51.7 MB)</span>
+            </div>
+            <div class="eco-stats-row">
+              <span class="label">German Steam Pressure:</span>
+              <span class="val">4.5 Bar (Zero Fabric Shine)</span>
+            </div>
+          </div>
+
+        </div>
+
+      </section>
+
+      <!-- ========================================== -->
+      <!-- TAB 2: CUSTOMER ORDERS                    -->
+      <!-- ========================================== -->
+      <section id="ordersTab" class="tab-pane">
+
+        <div class="section-card">
+          <!-- Toolbar with Search and Filter Chips -->
+          <div class="toolbar">
+            <div class="toolbar-search">
+              <i class="fa-solid fa-magnifying-glass"></i>
+              <input type="text" id="orderSearchInput"
+                placeholder="Search by Order #, Bag Tag, QR Code, customer, phone, or rider...">
+            </div>
+
+            <button type="button" class="trace-qr-btn" onclick="openQrTraceModal()">
+              <i class="fa-solid fa-qrcode"></i> Trace Bag QR
+            </button>
+
+            <div class="filter-chips">
+              <button class="chip-btn active" data-status="ALL">All Orders</button>
+              <button class="chip-btn" data-status="PLACED">Placed</button>
+              <button class="chip-btn" data-status="PICKUP_SCHEDULED">Pickup Scheduled</button>
+              <button class="chip-btn" data-status="PICKED_UP">Picked Up</button>
+              <button class="chip-btn" data-status="STEAM_IRONING">Steam Ironing</button>
+              <button class="chip-btn" data-status="QUALITY_CHECK">QC Check</button>
+              <button class="chip-btn" data-status="OUT_FOR_DELIVERY">Out for Delivery</button>
+              <button class="chip-btn" data-status="DELIVERED">Delivered</button>
+            </div>
+          </div>
+
+          <!-- Orders Table -->
+          <div class="data-table-container">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Order # / Slot</th>
+                  <th>Bag / QR Identity</th>
+                  <th>Service & Pieces</th>
+                  <th>Customer & Destination</th>
+                  <th>Speed</th>
+                  <th>Amount</th>
+                  <th>Current Stage</th>
+                  <th>Action</th>
+                </tr>
+              </thead>
+              <tbody id="ordersTableBody">
+                <!-- Dynamically populated by admin.js -->
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+      </section>
+
+      <!-- ========================================== -->
+      <!-- TAB 3: FLEET & RIDERS LOGISTICS           -->
+      <!-- ========================================== -->
+      <section id="ridersTab" class="tab-pane">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; flex-wrap: wrap; gap: 12px;">
+          <div>
+            <h2 style="font-size: 18px; font-weight: 700; color: #fff;">Registered Delivery & Pickup Fleet</h2>
+            <p style="font-size: 13px; color: var(--text-muted);">Onboard new drivers, assign them to franchises/zones, and dispatch pickups in 1 click.</p>
+          </div>
+          <button type="button" class="action-btn" onclick="openDriverModal()"
+            style="background: var(--brand-blue); border-color: var(--brand-blue); color: #fff; font-weight: 700;">
+            <i class="fa-solid fa-user-plus"></i> Register New Driver
+          </button>
+        </div>
+
+        <div class="section-card" style="padding: 14px 18px; margin-bottom: 18px; border-left: 4px solid var(--brand-cyan);">
+          <div style="font-size: 13px; font-weight: 700; color: #fff; margin-bottom: 4px;">
+            <i class="fa-solid fa-circle-info" style="color: var(--brand-cyan); margin-right: 6px;"></i>How New Driver Assignment Works
+          </div>
+          <div style="font-size: 12px; color: var(--text-muted); line-height: 1.5;">
+            1. Click <strong>Register New Driver</strong> above (or have the rider sign in once on the Rider App — they auto-sync here).<br>
+            2. Open any order in <strong>Customer Orders → Manage</strong> (or in the Workshop App's <strong>Assign Rider</strong> popup) and select the driver.<br>
+            3. Set stage to <strong>PICKUP_SCHEDULED</strong> — the Rider App receives the task &amp; rings with a pickup alert automatically.
+          </div>
+        </div>
+
+        <div class="hub-grid" id="ridersGrid">
+          <!-- Dynamically populated by admin.js -->
+        </div>
+      </section>
+
+      <!-- ========================================== -->
+      <!-- TAB 4: WORKSHOPS & HUBS                   -->
+      <!-- ========================================== -->
+      <section id="hubsTab" class="tab-pane">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px;">
+          <div>
+            <h2 style="font-size: 18px; font-weight: 700; color: #fff;">Workshop Processing Hubs</h2>
+            <p style="font-size: 13px; color: var(--text-muted);">Machinery health, German vacuum steam pressure, and
+              daily piece throughput.</p>
+          </div>
+        </div>
+
+        <div class="hub-grid" id="hubsGrid">
+          <!-- Dynamically populated by admin.js -->
+        </div>
+      </section>
+
+      <!-- ========================================== -->
+      <!-- TAB 4B: FRANCHISE MODEL & PARTNER NETWORK -->
+      <!-- ========================================== -->
+      <section id="franchisesTab" class="tab-pane">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; flex-wrap: wrap; gap: 14px;">
+          <div>
+            <h2 style="font-size: 20px; font-weight: 800; color: #fff;">IRON 1 Franchise Network &amp; Royalty Model</h2>
+            <p style="font-size: 13px; color: var(--text-muted);">Manage city franchises, outlet tiers, territory pincodes, live order volume, and automated royalty splits.</p>
+          </div>
+          <button type="button" class="action-btn" onclick="openFranchiseModal()"
+            style="background: #10b981; border-color: #10b981; color: #052e16; font-weight: 800;">
+            <i class="fa-solid fa-plus"></i> Onboard New Franchise
+          </button>
+        </div>
+
+        <!-- Franchise KPI Strip -->
+        <div class="kpi-grid" style="margin-bottom: 20px;">
+          <div class="kpi-card">
+            <div class="kpi-header">
+              <span class="kpi-title">Active Franchises</span>
+              <div class="kpi-icon" style="background: rgba(16, 185, 129, 0.15); color: #10b981;">
+                <i class="fa-solid fa-store"></i>
+              </div>
+            </div>
+            <div class="kpi-value" id="frKpiActive">0</div>
+            <div class="kpi-subtext" id="frKpiTotalSub">0 total partners</div>
+          </div>
+
+          <div class="kpi-card">
+            <div class="kpi-header">
+              <span class="kpi-title">Franchise Orders</span>
+              <div class="kpi-icon" style="background: rgba(59, 130, 246, 0.15); color: #60a5fa;">
+                <i class="fa-solid fa-boxes-stacked"></i>
+              </div>
+            </div>
+            <div class="kpi-value" id="frKpiOrders">0</div>
+            <div class="kpi-subtext">Matched by city &amp; pincode territory</div>
+          </div>
+
+          <div class="kpi-card">
+            <div class="kpi-header">
+              <span class="kpi-title">Franchise Gross Revenue</span>
+              <div class="kpi-icon" style="background: rgba(0, 180, 216, 0.15); color: var(--brand-cyan);">
+                <i class="fa-solid fa-indian-rupee-sign"></i>
+              </div>
+            </div>
+            <div class="kpi-value" id="frKpiRevenue">₹0</div>
+            <div class="kpi-subtext" id="frKpiPayoutSub">Partner payout: ₹0</div>
+          </div>
+
+          <div class="kpi-card">
+            <div class="kpi-header">
+              <span class="kpi-title">HQ Royalty Share</span>
+              <div class="kpi-icon" style="background: rgba(245, 158, 11, 0.15); color: #fbbf24;">
+                <i class="fa-solid fa-percent"></i>
+              </div>
+            </div>
+            <div class="kpi-value" id="frKpiRoyalty" style="color: #fbbf24;">₹0</div>
+            <div class="kpi-subtext">Platform &amp; brand royalty accrued</div>
+          </div>
+        </div>
+
+        <!-- Franchise Tiers Model Reference -->
+        <div class="hub-grid" style="margin-bottom: 22px;">
+          <div class="kpi-card" style="padding: 18px; border-top: 3px solid #3b82f6;">
+            <div style="font-size: 11px; font-weight: 800; color: #60a5fa;">MODEL A • COCO HUB</div>
+            <div style="font-size: 16px; font-weight: 800; color: #fff; margin: 4px 0;">Company-Owned Flagship</div>
+            <div style="font-size: 12px; color: var(--text-muted);">10% HQ Royalty • 25,000+ pcs/mo capacity • Full German vacuum press + rider hub</div>
+          </div>
+          <div class="kpi-card" style="padding: 18px; border-top: 3px solid #10b981;">
+            <div style="font-size: 11px; font-weight: 800; color: #6ee7b7;">MODEL B • FLAGSHIP PARTNER</div>
+            <div style="font-size: 16px; font-weight: 800; color: #fff; margin: 4px 0;">City Master Franchise</div>
+            <div style="font-size: 12px; color: var(--text-muted);">12% HQ Royalty • ₹2.5L Setup • Exclusive territory pincodes &amp; local Workshop app</div>
+          </div>
+          <div class="kpi-card" style="padding: 18px; border-top: 3px solid #f59e0b;">
+            <div style="font-size: 11px; font-weight: 800; color: #fbbf24;">MODEL C • EXPRESS OUTLET</div>
+            <div style="font-size: 16px; font-weight: 800; color: #fff; margin: 4px 0;">Drop-Off &amp; Micro Hub</div>
+            <div style="font-size: 12px; color: var(--text-muted);">15% HQ Royalty • ₹1.25L Setup • Doorstep collection + central steam processing</div>
+          </div>
+        </div>
+
+        <!-- Franchise Directory Section -->
+        <div class="section-card">
+          <div class="toolbar">
+            <div class="toolbar-search">
+              <i class="fa-solid fa-magnifying-glass"></i>
+              <input type="text" id="franchiseSearchInput" placeholder="Search by Franchise name, code, owner, city, or pincode...">
+            </div>
+            <div class="filter-chips" id="franchiseStatusFilters">
+              <button class="chip-btn active" data-frstatus="ALL">All Franchises</button>
+              <button class="chip-btn" data-frstatus="ACTIVE">Active</button>
+              <button class="chip-btn" data-frstatus="PENDING">Pending</button>
+              <button class="chip-btn" data-frstatus="SUSPENDED">Suspended</button>
+            </div>
+          </div>
+
+          <div class="data-table-container">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Franchise / Code</th>
+                  <th>Owner &amp; Contact</th>
+                  <th>Territory (City / Pincode)</th>
+                  <th>Model Tier</th>
+                  <th>Orders &amp; Fleet</th>
+                  <th>Gross Revenue / Royalty</th>
+                  <th>Status</th>
+                  <th>Action</th>
+                </tr>
+              </thead>
+              <tbody id="franchisesTableBody">
+                <!-- Dynamically populated by admin.js -->
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- ========================================== -->
+      <!-- TAB 5: PACKAGES & PRICE CONTROL (ADMIN)   -->
+      <!-- ========================================== -->
+      <section id="packagesTab" class="tab-pane">
+        <div
+          style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 24px; flex-wrap: wrap; gap: 16px;">
+          <div>
+            <h2 style="font-size: 20px; font-weight: 800; color: #fff;">Packages & Price Management</h2>
+            <p style="font-size: 13px; color: var(--text-muted);">Set minimum order thresholds, turnaround SLAs,
+              per-piece pricing, and active packages across all services.</p>
+          </div>
+          <div style="display: flex; gap: 10px;">
+            <button class="action-btn" onclick="openAddPackageModal()"
+              style="background: rgba(139, 92, 246, 0.2); border-color: #8b5cf6; color: #c4b5fd;">
+              <i class="fa-solid fa-plus"></i> Add Service Package
+            </button>
+            <button class="action-btn" onclick="openAddItemModal()"
+              style="background: var(--brand-blue); border-color: var(--brand-blue); color: #fff;">
+              <i class="fa-solid fa-plus"></i> Add Garment Item
+            </button>
+          </div>
+        </div>
+
+        <!-- Section 1: Service Packages Grid -->
+        <div style="margin-bottom: 36px;">
+          <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px;">
+            <h3 style="font-size: 16px; font-weight: 700; color: #fff; display: flex; align-items: center; gap: 8px;">
+              <i class="fa-solid fa-cubes-stacked" style="color: var(--brand-cyan);"></i> Service Packages & Turnaround
+              SLAs
+            </h3>
+            <span style="font-size: 12px; color: var(--text-muted);">Minimum orders & speed triggers</span>
+          </div>
+
+          <div class="hub-grid" id="packagesGrid">
+            <!-- Dynamically populated by admin.js -->
+          </div>
+        </div>
+
+        <!-- Section 2: Garment Items Rate Card Table -->
+        <div class="section-card">
+          <div class="toolbar">
+            <div style="display: flex; align-items: center; gap: 12px;">
+              <h3 style="font-size: 15px; font-weight: 700; color: #fff;">
+                <i class="fa-solid fa-tags" style="color: var(--status-delivered);"></i> Garment Rate Card & Item Prices
+              </h3>
+            </div>
+
+            <div style="display: flex; gap: 12px; flex-wrap: wrap;">
+              <div class="toolbar-search" style="min-width: 240px;">
+                <i class="fa-solid fa-magnifying-glass"></i>
+                <input type="text" id="itemSearchInput" placeholder="Filter clothes (e.g. Shirt, Saree, Pants)...">
+              </div>
+
+              <div class="filter-chips" id="itemCategoryFilters">
+                <button class="chip-btn active" data-cat="ALL">All Categories</button>
+                <button class="chip-btn" data-cat="men">Men</button>
+                <button class="chip-btn" data-cat="women">Women</button>
+                <button class="chip-btn" data-cat="kids">Kids</button>
+                <button class="chip-btn" data-cat="household">Household</button>
+                <button class="chip-btn" data-cat="heavy">Heavy & Woolen</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="data-table-container">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Garment / Item Name</th>
+                  <th>Category</th>
+                  <th>Service Line</th>
+                  <th>Current Price</th>
+                  <th>Original Price</th>
+                  <th>Unit</th>
+                  <th>Popular</th>
+                  <th>Action</th>
+                </tr>
+              </thead>
+              <tbody id="itemsTableBody">
+                <!-- Dynamically populated by admin.js -->
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+    </main>
+  </div>
+
+  <!-- 3. Edit & Manage Order Modal Dialog -->
+  <div class="modal-overlay" id="orderModal">
+    <div class="modal-dialog">
+      <div class="modal-header">
+        <div>
+          <h3 style="font-size: 16px; font-weight: 700; color: #fff;">Manage Order <span id="modalOrderNumber"
+              style="color: var(--brand-cyan);">IRN-00000</span></h3>
+          <div style="font-size: 12px; color: var(--text-muted); margin-top: 2px;">Delivery OTP: <strong
+              id="modalOtpDisplay" style="color: #fbbf24; letter-spacing: 2px;">4821</strong></div>
+        </div>
+        <button class="close-modal-btn"
+          style="background: none; border: none; color: var(--text-muted); font-size: 18px; cursor: pointer;">
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+      </div>
+
+      <form id="editOrderForm">
+        <div class="modal-body">
+          <div id="modalQrSection" class="qr-identity-card">
+            <div class="qr-canvas-box" id="modalQrCanvas"></div>
+            <div class="qr-identity-info">
+              <div class="qr-identity-badges">
+                <span class="bag-tag-pill" id="modalBagTag">PENDING PICKUP</span>
+                <span class="qr-status-hint" id="modalQrStatusHint">Ticket issued on rider pickup</span>
+              </div>
+              <div class="qr-code-raw" id="modalQrCodeText">—</div>
+              <div class="qr-meta-line" id="modalQrMeta">Awaiting doorstep pickup confirmation.</div>
+              <div class="qr-identity-actions">
+                <button type="button" class="action-btn" id="modalCopyQrBtn" onclick="copyCurrentModalQr()">
+                  <i class="fa-regular fa-copy"></i> Copy QR
+                </button>
+                <button type="button" class="action-btn" id="modalTraceQrBtn" onclick="traceCurrentModalQr()">
+                  <i class="fa-solid fa-route"></i> Trace Bag Timeline
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label>Operational Stage:</label>
+            <select class="form-control" id="modalStatusSelect" style="background: #1e293b;">
+              <option value="PLACED">PLACED (Order Confirmed)</option>
+              <option value="PICKUP_SCHEDULED">PICKUP_SCHEDULED (Rider Assigned for Pickup)</option>
+              <option value="PICKED_UP">PICKED_UP (Garments Collected at Doorstep)</option>
+              <option value="STEAM_IRONING">STEAM_IRONING (In German Steam Press Unit)</option>
+              <option value="QUALITY_CHECK">QUALITY_CHECK (Crease & Bagging Inspection)</option>
+              <option value="OUT_FOR_DELIVERY">OUT_FOR_DELIVERY (Rider Dispatched for Delivery)</option>
+              <option value="DELIVERED">DELIVERED (Handed Over with OTP Verification)</option>
+              <option value="CANCELLED">CANCELLED (Order Cancelled)</option>
+            </select>
+          </div>
+
+          <div class="form-group">
+            <label>Quick-Select Registered Fleet Driver:</label>
+            <select class="form-control" id="modalRiderSelect" style="background: #1e293b;" onchange="applySelectedDriverToOrderModal()">
+              <option value="">— Choose registered driver or enter manually below —</option>
+            </select>
+          </div>
+
+          <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px;">
+            <div class="form-group">
+              <label>Assigned Rider Name:</label>
+              <input type="text" class="form-control" id="modalRiderName">
+            </div>
+            <div class="form-group">
+              <label>Rider Phone Number:</label>
+              <input type="text" class="form-control" id="modalRiderPhone">
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label>Payment Settlement Status:</label>
+            <select class="form-control" id="modalPaymentStatus" style="background: #1e293b;">
+              <option value="PENDING">PENDING (Collect Cash or UPI at Doorstep)</option>
+              <option value="PAID">PAID (Online Prepaid via UPI/Card)</option>
+              <option value="COMPLETED">COMPLETED (Delivery & Cash Settled)</option>
+            </select>
+          </div>
+
+          <div class="form-group">
+            <label>Garments in this Batch:</label>
+            <div id="modalItemsList"
+              style="background: rgba(255, 255, 255, 0.03); border: 1px solid var(--border-color); border-radius: var(--radius-sm); padding: 12px;">
+              <!-- Items list populated dynamically -->
+            </div>
+          </div>
+        </div>
+
+        <div class="modal-footer">
+          <button type="button" class="close-modal-btn action-btn">Cancel</button>
+          <button type="submit" class="action-btn"
+            style="background: var(--brand-blue); border-color: var(--brand-blue); color: #fff;">
+            <i class="fa-solid fa-floppy-disk"></i> Save Order Changes
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- 3B. Trace Bag QR Modal -->
+  <div class="modal-overlay" id="qrTraceModal">
+    <div class="modal-dialog qr-trace-dialog">
+      <div class="modal-header">
+        <div>
+          <h3 style="font-size: 16px; font-weight: 700; color: #fff;">
+            <i class="fa-solid fa-qrcode" style="color: var(--brand-cyan); margin-right: 8px;"></i>Trace Bag by QR
+            Identity
+          </h3>
+          <div style="font-size: 12px; color: var(--text-muted); margin-top: 2px;">Scan via camera/USB scanner or paste
+            QR payload (<code>IRON1|BAG:...|ORD:...</code>) / Bag Tag / Order #</div>
+        </div>
+        <button type="button" class="close-modal-btn"
+          style="background: none; border: none; color: var(--text-muted); font-size: 18px; cursor: pointer;">
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+      </div>
+
+      <div class="modal-body">
+        <form id="qrTraceForm" class="qr-trace-search-row">
+          <input type="text" class="form-control" id="qrTraceInput"
+            placeholder="Scan or paste QR code, Bag Tag (BAG-...), or Order # (IRN-...)">
+          <button type="submit" class="action-btn qr-trace-submit-btn">
+            <i class="fa-solid fa-magnifying-glass-location"></i> Trace
+          </button>
+          <button type="button" class="action-btn" id="toggleWebcamQrBtn" onclick="toggleWebcamQrScanner()">
+            <i class="fa-solid fa-camera"></i> Camera
+          </button>
+        </form>
+
+        <div id="qrWebcamWrapper" class="qr-webcam-wrapper" style="display: none;">
+          <div id="qrReaderContainer" style="width: 100%; max-width: 360px; margin: 0 auto;"></div>
+          <div style="font-size: 11px; color: var(--text-muted); text-align: center; margin-top: 6px;">Point camera at
+            the bag's IRON 1 QR ticket.</div>
+        </div>
+
+        <div id="qrTraceResult" class="qr-trace-result">
+          <div class="qr-trace-empty">
+            <i class="fa-solid fa-box-open"></i>
+            <div>Enter or scan a Bag QR ticket to inspect its live identity, garments, rider, and full operational
+              timeline.</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="modal-footer">
+        <button type="button" class="close-modal-btn action-btn">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 3C. Register / Edit Driver Modal -->
+  <div class="modal-overlay" id="driverModal">
+    <div class="modal-dialog">
+      <div class="modal-header">
+        <h3 style="font-size: 16px; font-weight: 700; color: #fff;"><i class="fa-solid fa-motorcycle" style="color: var(--brand-cyan); margin-right: 8px;"></i><span id="driverModalTitle">Register New Delivery Rider</span></h3>
+        <button type="button" class="close-modal-btn" style="background: none; border: none; color: var(--text-muted); font-size: 18px; cursor: pointer;">
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+      </div>
+
+      <form id="driverForm">
+        <div class="modal-body">
+          <input type="hidden" id="drvModalId">
+          <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px;">
+            <div class="form-group">
+              <label>Rider Full Name *:</label>
+              <input type="text" class="form-control" id="drvModalName" placeholder="e.g. Vikram Rathore" required>
+            </div>
+            <div class="form-group">
+              <label>Mobile Number (for Driver App login) *:</label>
+              <input type="text" class="form-control" id="drvModalPhone" placeholder="+91 9876543210" required>
+            </div>
+          </div>
+          <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px;">
+            <div class="form-group">
+              <label>Vehicle Details *:</label>
+              <input type="text" class="form-control" id="drvModalVehicle" placeholder="e.g. Honda Activa (RJ 20 XX 1234)" required>
+            </div>
+            <div class="form-group">
+              <label>Operational Zone:</label>
+              <input type="text" class="form-control" id="drvModalZone" placeholder="e.g. Kota South & Anantpura">
+            </div>
+          </div>
+          <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px;">
+            <div class="form-group">
+              <label>Assigned Franchise:</label>
+              <select class="form-control" id="drvModalFranchise" style="background: #1e293b;">
+                <option value="">Central / Unassigned</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label>Duty Status:</label>
+              <select class="form-control" id="drvModalStatus" style="background: #1e293b;">
+                <option value="ONLINE">ONLINE (Ready for pickups)</option>
+                <option value="OFFLINE">OFFLINE</option>
+              </select>
+            </div>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="close-modal-btn action-btn">Cancel</button>
+          <button type="submit" class="action-btn" style="background: var(--brand-blue); border-color: var(--brand-blue); color: #fff; font-weight: 700;">
+            <i class="fa-solid fa-check"></i> Save Rider
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- 3D. Franchise Partner Onboarding / Edit Modal -->
+  <div class="modal-overlay" id="franchiseModal">
+    <div class="modal-dialog" style="max-width: 620px; width: 94%;">
+      <div class="modal-header">
+        <h3 style="font-size: 16px; font-weight: 700; color: #fff;"><i class="fa-solid fa-building-user" style="color: #10b981; margin-right: 8px;"></i><span id="frModalTitle">Onboard New Franchise Partner</span></h3>
+        <button type="button" class="close-modal-btn" style="background: none; border: none; color: var(--text-muted); font-size: 18px; cursor: pointer;">
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+      </div>
+
+      <form id="franchiseForm">
+        <div class="modal-body">
+          <input type="hidden" id="frModalId">
+          <div style="display: grid; grid-template-columns: 2fr 1fr; gap: 12px;">
+            <div class="form-group">
+              <label>Franchise / Outlet Name *:</label>
+              <input type="text" class="form-control" id="frModalName" placeholder="e.g. IRON 1 Talwandi Express Hub" required>
+            </div>
+            <div class="form-group">
+              <label>Franchise Code:</label>
+              <input type="text" class="form-control" id="frModalCode" placeholder="Auto (e.g. FRN-KOT-02)">
+            </div>
+          </div>
+
+          <div style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 12px;">
+            <div class="form-group">
+              <label>Owner / Partner Name *:</label>
+              <input type="text" class="form-control" id="frModalOwner" required>
+            </div>
+            <div class="form-group">
+              <label>Owner Mobile *:</label>
+              <input type="text" class="form-control" id="frModalPhone" placeholder="+91 98..." required>
+            </div>
+            <div class="form-group">
+              <label>Owner Email:</label>
+              <input type="email" class="form-control" id="frModalEmail" placeholder="partner@iron1.in">
+            </div>
+          </div>
+
+          <div style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 12px;">
+            <div class="form-group">
+              <label>City *:</label>
+              <input type="text" class="form-control" id="frModalCity" placeholder="e.g. Kota" required>
+            </div>
+            <div class="form-group">
+              <label>Zone / Territory *:</label>
+              <input type="text" class="form-control" id="frModalZone" placeholder="e.g. Anantpura" required>
+            </div>
+            <div class="form-group">
+              <label>Coverage Pincode:</label>
+              <input type="text" class="form-control" id="frModalPincode" placeholder="e.g. 324005">
+            </div>
+          </div>
+
+          <div style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 12px;">
+            <div class="form-group">
+              <label>Franchise Model Tier:</label>
+              <select class="form-control" id="frModalTier" style="background: #1e293b;">
+                <option value="FLAGSHIP_HUB">Flagship Partner Hub</option>
+                <option value="EXPRESS_OUTLET">Express Collection Outlet</option>
+                <option value="COCO_HUB">COCO Flagship Hub</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label>HQ Royalty (%):</label>
+              <input type="number" step="0.5" min="0" max="50" class="form-control" id="frModalRoyalty" value="12">
+            </div>
+            <div class="form-group">
+              <label>Status:</label>
+              <select class="form-control" id="frModalStatus" style="background: #1e293b;">
+                <option value="ACTIVE">ACTIVE</option>
+                <option value="PENDING">PENDING APPROVAL</option>
+                <option value="SUSPENDED">SUSPENDED</option>
+              </select>
+            </div>
+          </div>
+
+          <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px;">
+            <div class="form-group">
+              <label>Franchise Setup Fee (₹):</label>
+              <input type="number" step="1000" class="form-control" id="frModalSetupFee" value="250000">
+            </div>
+            <div class="form-group">
+              <label>Monthly Capacity (Pieces):</label>
+              <input type="number" step="500" class="form-control" id="frModalCapacity" value="15000">
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label>Store / Hub Address:</label>
+            <input type="text" class="form-control" id="frModalAddress" placeholder="Full street address & landmark">
+          </div>
+
+          <div class="form-group">
+            <label>Agreement / Operations Notes:</label>
+            <textarea class="form-control" id="frModalNotes" rows="2"></textarea>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="close-modal-btn action-btn">Cancel</button>
+          <button type="submit" class="action-btn" style="background: #10b981; border-color: #10b981; color: #052e16; font-weight: 800;">
+            <i class="fa-solid fa-check"></i> Save Franchise
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- 4. Edit Package Modal -->
+  <div class="modal-overlay" id="editPackageModal">
+    <div class="modal-dialog">
+      <div class="modal-header">
+        <h3 style="font-size: 16px; font-weight: 700; color: #fff;">Edit Service Package: <span id="pkgModalTitle"
+            style="color: var(--brand-cyan);">Steam Iron</span></h3>
+        <button class="close-modal-btn"
+          style="background: none; border: none; color: var(--text-muted); font-size: 18px; cursor: pointer;">
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+      </div>
+
+      <form id="editPackageForm">
+        <div class="modal-body">
+          <input type="hidden" id="pkgModalId">
+          <div class="form-group">
+            <label>Package / Service Name:</label>
+            <input type="text" class="form-control" id="pkgModalName" required>
+          </div>
+          <div class="form-group">
+            <label>Tagline (Short Summary):</label>
+            <input type="text" class="form-control" id="pkgModalTagline">
+          </div>
+          <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px;">
+            <div class="form-group">
+              <label>Minimum Order Amount (₹):</label>
+              <input type="number" step="0.5" class="form-control" id="pkgModalMinOrder" required>
+            </div>
+            <div class="form-group">
+              <label>Estimated SLA (Hours):</label>
+              <input type="number" class="form-control" id="pkgModalHours" required>
+            </div>
+          </div>
+          <div class="form-group">
+            <label>Description:</label>
+            <textarea class="form-control" id="pkgModalDesc" rows="3"></textarea>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="close-modal-btn action-btn">Cancel</button>
+          <button type="submit" class="action-btn"
+            style="background: var(--brand-blue); border-color: var(--brand-blue); color: #fff;">
+            <i class="fa-solid fa-check"></i> Update Package
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- 5. Edit Item Price Modal -->
+  <div class="modal-overlay" id="editItemModal">
+    <div class="modal-dialog">
+      <div class="modal-header">
+        <h3 style="font-size: 16px; font-weight: 700; color: #fff;">Set Item Price: <span id="itemModalTitle"
+            style="color: var(--status-delivered);">Men's Shirt</span></h3>
+        <button class="close-modal-btn"
+          style="background: none; border: none; color: var(--text-muted); font-size: 18px; cursor: pointer;">
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+      </div>
+
+      <form id="editItemForm">
+        <div class="modal-body">
+          <input type="hidden" id="itemModalId">
+          <div class="form-group">
+            <label>Item Name:</label>
+            <input type="text" class="form-control" id="itemModalName" required>
+          </div>
+          <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px;">
+            <div class="form-group">
+              <label>Selling Price (₹):</label>
+              <input type="number" step="0.5" class="form-control" id="itemModalPrice" required>
+            </div>
+            <div class="form-group">
+              <label>Original / MRP Strike Price (₹):</label>
+              <input type="number" step="0.5" class="form-control" id="itemModalOriginalPrice">
+            </div>
+          </div>
+          <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px;">
+            <div class="form-group">
+              <label>Category:</label>
+              <select class="form-control" id="itemModalCategory" style="background: #1e293b;">
+                <option value="men">Men</option>
+                <option value="women">Women</option>
+                <option value="kids">Kids</option>
+                <option value="household">Household</option>
+                <option value="heavy">Heavy & Woolen</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label>Pricing Unit:</label>
+              <select class="form-control" id="itemModalUnit" style="background: #1e293b;">
+                <option value="piece">Per Piece</option>
+                <option value="set">Per Set</option>
+                <option value="panel">Per Panel</option>
+                <option value="kg">Per Kg</option>
+              </select>
+            </div>
+          </div>
+          <div class="form-group" style="display: flex; align-items: center; gap: 10px; margin-top: 8px;">
+            <input type="checkbox" id="itemModalPopular"
+              style="width: 18px; height: 18px; accent-color: var(--brand-blue);">
+            <label for="itemModalPopular" style="margin: 0; cursor: pointer; color: #fff;">Feature as "Popular Item" on
+              Customer App Home</label>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="close-modal-btn action-btn">Cancel</button>
+          <button type="submit" class="action-btn"
+            style="background: var(--status-delivered); border-color: var(--status-delivered); color: #000; font-weight: 700;">
+            <i class="fa-solid fa-floppy-disk"></i> Save New Price
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- 6. Add New Garment Item Modal -->
+  <div class="modal-overlay" id="addItemModal">
+    <div class="modal-dialog">
+      <div class="modal-header">
+        <h3 style="font-size: 16px; font-weight: 700; color: #fff;">Add New Garment to Rate Card</h3>
+        <button class="close-modal-btn"
+          style="background: none; border: none; color: var(--text-muted); font-size: 18px; cursor: pointer;">
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+      </div>
+
+      <form id="addItemForm">
+        <div class="modal-body">
+          <div class="form-group">
+            <label>Garment Name:</label>
+            <input type="text" class="form-control" id="addName" placeholder="e.g. Silk Kurti, Dhoti, Blazer 3pc"
+              required>
+          </div>
+          <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px;">
+            <div class="form-group">
+              <label>Service Line:</label>
+              <select class="form-control" id="addService" style="background: #1e293b;">
+                <option value="steam_press">Steam Iron</option>
+                <option value="wash_steam">Wash & Steam Iron</option>
+                <option value="dry_cleaning">Premium Dry Clean</option>
+                <option value="wash_fold">Wash & Fold</option>
+                <option value="shoe_care">Shoe & Bag Spa</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label>Category:</label>
+              <select class="form-control" id="addCategory" style="background: #1e293b;">
+                <option value="men">Men</option>
+                <option value="women">Women</option>
+                <option value="kids">Kids</option>
+                <option value="household">Household</option>
+                <option value="heavy">Heavy & Woolen</option>
+              </select>
+            </div>
+          </div>
+          <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px;">
+            <div class="form-group">
+              <label>Price (₹):</label>
+              <input type="number" step="0.5" class="form-control" id="addPrice" placeholder="e.g. 15.00" required>
+            </div>
+            <div class="form-group">
+              <label>Original Price (₹):</label>
+              <input type="number" step="0.5" class="form-control" id="addOriginalPrice" placeholder="e.g. 20.00">
+            </div>
+          </div>
+          <div class="form-group" style="display: flex; align-items: center; gap: 10px; margin-top: 8px;">
+            <input type="checkbox" id="addPopular" style="width: 18px; height: 18px; accent-color: var(--brand-blue);">
+            <label for="addPopular" style="margin: 0; cursor: pointer; color: #fff;">Feature as "Popular Item"</label>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="close-modal-btn action-btn">Cancel</button>
+          <button type="submit" class="action-btn"
+            style="background: var(--brand-blue); border-color: var(--brand-blue); color: #fff; font-weight: 700;">
+            <i class="fa-solid fa-plus"></i> Add to Rate Card
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Supabase Client for direct real-time database connection -->
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+  <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+  <script src="js/admin.js"></script>
+</body>
+
+</html>
