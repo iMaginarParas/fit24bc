@@ -1,9 +1,10 @@
-from fastapi import APIRouter, HTTPException, Query, Body
+from fastapi import APIRouter, BackgroundTasks, HTTPException, Query, Body
 from typing import List, Optional
 from pydantic import BaseModel
 from datetime import datetime, timezone
 import uuid
 from app.database import supabase_client, MOCK_SERVICES, MOCK_ITEMS, CATALOG_OVERRIDES, SERVICE_OVERRIDES
+from app.services.push_service import push_service
 from app.utils.qr_ticket import (
     enrich_order_ticket,
     enrich_orders_list,
@@ -186,7 +187,7 @@ def admin_trace_bag(code: str):
 
 
 @router.put("/orders/{order_id}")
-def update_order(order_id: str, payload: OrderUpdatePayload):
+def update_order(order_id: str, payload: OrderUpdatePayload, background_tasks: BackgroundTasks):
     """Admin override to update status, assign drivers, or update payment."""
     _require_supabase()
     try:
@@ -213,7 +214,17 @@ def update_order(order_id: str, payload: OrderUpdatePayload):
         res = supabase_client.table("orders").update(update_data).or_(f"id.eq.{order_id},order_number.eq.{order_id}").execute()
         if not res.data:
             raise HTTPException(status_code=404, detail="Order not found")
-        return {"success": True, "order": enrich_order_ticket(res.data[0])}
+        enriched = enrich_order_ticket(res.data[0])
+        try:
+            if payload.driver_phone or payload.status == "PICKUP_SCHEDULED":
+                background_tasks.add_task(push_service.notify_driver_pickup_assigned, supabase_client, enriched)
+            if payload.status == "OUT_FOR_DELIVERY" and (enriched.get("driver_phone") or "").strip():
+                background_tasks.add_task(push_service.notify_driver_delivery_assigned, supabase_client, enriched)
+            if payload.status or payload.driver_phone:
+                background_tasks.add_task(push_service.notify_customer_order_status, supabase_client, enriched)
+        except Exception as push_exc:
+            print(f"[ADMIN PUSH NOTICE] {push_exc}")
+        return {"success": True, "order": enriched}
     except HTTPException:
         raise
     except Exception as e:

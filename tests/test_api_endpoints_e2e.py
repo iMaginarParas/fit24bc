@@ -35,6 +35,7 @@ class ApiEndpointsE2ETests(unittest.TestCase):
             "app.routers.driver",
             "app.routers.vendor",
             "app.routers.admin",
+            "app.routers.notifications",
         ]
         patchers = [patch(f"{m}.supabase_client", self.proxy) for m in modules]
         for p in patchers:
@@ -274,3 +275,72 @@ class ApiEndpointsE2ETests(unittest.TestCase):
             200,
         )
         self.assertEqual(self.client.delete("/api/v1/admin/franchises/frn-jpr-01").status_code, 200)
+
+        # 8. Push Notification Token Registration & FCM Payload Building
+        for role, uid, ph, tok in [
+            ("CUSTOMER", user_id, phone, "fcm-cust-tok-1"),
+            ("DRIVER", "drv-9112233445", "+91 9112233445", "fcm-drv-tok-1"),
+            ("VENDOR", "vendor-1", "+91 9351325466", "fcm-vend-tok-1"),
+        ]:
+            reg = self.client.post(
+                "/api/v1/notifications/register-token",
+                json={"app_role": role, "fcm_token": tok, "user_id": uid, "phone": ph},
+            )
+            self.assertEqual(reg.status_code, 200)
+            self.assertTrue(reg.json()["success"])
+
+        st_res = self.client.get("/api/v1/notifications/status")
+        self.assertEqual(st_res.status_code, 200)
+        self.assertEqual(st_res.json()["registered_devices"]["CUSTOMER"], 1)
+        self.assertEqual(st_res.json()["registered_devices"]["DRIVER"], 1)
+        self.assertEqual(st_res.json()["registered_devices"]["VENDOR"], 1)
+
+        from app.services.push_service import push_service
+        from types import SimpleNamespace
+        captured_messages = []
+
+        def _fake_multicast(multicast_msg):
+            # Also exercise encoder to confirm AndroidNotification enums validate cleanly
+            from firebase_admin._messaging_encoder import MessageEncoder
+            MessageEncoder.encode_android(multicast_msg.android)
+            captured_messages.append(multicast_msg)
+            return SimpleNamespace(
+                success_count=len(multicast_msg.tokens),
+                failure_count=0,
+                responses=[SimpleNamespace(success=True, exception=None) for _ in multicast_msg.tokens],
+            )
+
+        with patch.object(push_service, "_ensure_initialized", return_value=True), \
+             patch("app.services.push_service.messaging.send_each_for_multicast", side_effect=_fake_multicast):
+            test_push = self.client.post(
+                "/api/v1/notifications/test",
+                json={"app_role": "DRIVER", "phone": "9112233445"},
+            )
+            self.assertEqual(test_push.status_code, 200)
+            self.assertTrue(test_push.json()["success"])
+            self.assertEqual(len(captured_messages), 1)
+            self.assertEqual(captured_messages[0].android.notification.channel_id, "iron1_rider_pickup_alerts_v2")
+
+            sample_order = {
+                "id": "ord-push-1",
+                "order_number": "IRN-55555",
+                "user_id": user_id,
+                "status": "PICKUP_SCHEDULED",
+                "pickup_date": "Today",
+                "pickup_slot": "10:00 AM - 12:00 PM",
+                "service_name": "Steam Iron",
+                "driver_name": "Vikram Rathore",
+                "driver_phone": "+91 9112233445",
+                "address_snapshot": {"name": "Aarav Sharma", "phone": phone, "city": "Hyderabad"},
+            }
+            push_service.notify_workshop_new_order(self.proxy, sample_order)
+            push_service.notify_driver_pickup_assigned(self.proxy, sample_order)
+            push_service.notify_customer_order_status(self.proxy, sample_order)
+            self.assertEqual(len(captured_messages), 4)
+
+        unreg = self.client.post(
+            "/api/v1/notifications/unregister-token",
+            json={"app_role": "DRIVER", "fcm_token": "fcm-drv-tok-1"},
+        )
+        self.assertEqual(unreg.status_code, 200)
+        self.assertEqual(self.client.get("/api/v1/notifications/status").json()["registered_devices"]["DRIVER"], 0)

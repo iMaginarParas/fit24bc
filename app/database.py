@@ -429,6 +429,7 @@ def _build_seed_tables() -> Dict[str, List[Dict[str, Any]]]:
         "order_timeline": timeline_rows,
         "profiles": [],
         "coupon_usages": [],
+        "device_tokens": [],
         "franchises": [
             {
                 "id": "frn-hyd-01",

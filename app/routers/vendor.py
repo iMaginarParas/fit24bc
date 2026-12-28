@@ -1,8 +1,9 @@
-from fastapi import APIRouter, HTTPException, Query, Body
+from fastapi import APIRouter, BackgroundTasks, HTTPException, Query, Body
 from typing import List, Optional
 from pydantic import BaseModel
 from datetime import datetime
 from app.database import supabase_client
+from app.services.push_service import push_service
 from app.utils.qr_ticket import (
     enrich_order_ticket,
     enrich_orders_list,
@@ -96,7 +97,7 @@ def vendor_trace_bag(code: str):
 
 
 @router.post("/orders/{order_id}/advance_stage")
-def advance_stage(order_id: str, payload: UpdateStageRequest):
+def advance_stage(order_id: str, payload: UpdateStageRequest, background_tasks: BackgroundTasks):
     """Updates order status to the given operational stage."""
     _require_supabase()
     allowed_statuses = [
@@ -130,6 +131,15 @@ def advance_stage(order_id: str, payload: UpdateStageRequest):
             except Exception as tl_exc:
                 print(f"[VENDOR TIMELINE NOTICE] {tl_exc}")
 
+        try:
+            background_tasks.add_task(push_service.notify_customer_order_status, supabase_client, updated_order)
+            if payload.status == "PICKUP_SCHEDULED":
+                background_tasks.add_task(push_service.notify_driver_pickup_assigned, supabase_client, updated_order)
+            elif payload.status == "OUT_FOR_DELIVERY" and (updated_order.get("driver_phone") or "").strip():
+                background_tasks.add_task(push_service.notify_driver_delivery_assigned, supabase_client, updated_order)
+        except Exception as push_exc:
+            print(f"[VENDOR PUSH NOTICE] {push_exc}")
+
         return {"success": True, "message": f"Stage updated to {payload.status}", "order": updated_order}
     except HTTPException:
         raise
@@ -138,7 +148,7 @@ def advance_stage(order_id: str, payload: UpdateStageRequest):
 
 
 @router.post("/orders/{order_id}/assign_rider")
-def assign_rider(order_id: str, payload: AssignRiderRequest):
+def assign_rider(order_id: str, payload: AssignRiderRequest, background_tasks: BackgroundTasks):
     """Assigns delivery/pickup rider details to an order."""
     _require_supabase()
     try:
@@ -164,7 +174,13 @@ def assign_rider(order_id: str, payload: AssignRiderRequest):
             phone=norm_phone,
             vehicle=update_data["driver_vehicle"],
         )
-        return {"success": True, "message": "Rider assigned successfully", "order": enrich_order_ticket(res.data[0])}
+        enriched = enrich_order_ticket(res.data[0])
+        try:
+            background_tasks.add_task(push_service.notify_driver_pickup_assigned, supabase_client, enriched)
+            background_tasks.add_task(push_service.notify_customer_order_status, supabase_client, enriched)
+        except Exception as push_exc:
+            print(f"[VENDOR ASSIGN PUSH NOTICE] {push_exc}")
+        return {"success": True, "message": "Rider assigned successfully", "order": enriched}
     except HTTPException:
         raise
     except Exception as e:

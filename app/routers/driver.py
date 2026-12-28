@@ -1,8 +1,9 @@
-from fastapi import APIRouter, HTTPException, Query, Body
+from fastapi import APIRouter, BackgroundTasks, HTTPException, Query, Body
 from typing import List, Optional
 from pydantic import BaseModel
 from datetime import datetime
 from app.database import supabase_client
+from app.services.push_service import push_service
 from app.utils.qr_ticket import (
     build_pickup_ticket_payload,
     enrich_order_ticket,
@@ -104,7 +105,7 @@ def get_driver_orders(
 
 
 @router.post("/orders/{order_id}/accept_pickup")
-def accept_pickup(order_id: str, payload: AssignDriverRequest):
+def accept_pickup(order_id: str, payload: AssignDriverRequest, background_tasks: BackgroundTasks):
     """Assigns driver to pickup task and sets status to PICKUP_SCHEDULED with single-rider exclusivity."""
     _require_supabase()
     try:
@@ -136,7 +137,12 @@ def accept_pickup(order_id: str, payload: AssignDriverRequest):
             phone=new_phone,
             vehicle=payload.driver_vehicle,
         )
-        return {"success": True, "message": "Pickup assigned to rider exclusively", "order": enrich_order_ticket(res.data[0])}
+        enriched = enrich_order_ticket(res.data[0])
+        try:
+            background_tasks.add_task(push_service.notify_customer_order_status, supabase_client, enriched)
+        except Exception as push_exc:
+            print(f"[DRIVER ACCEPT PUSH NOTICE] {push_exc}")
+        return {"success": True, "message": "Pickup assigned to rider exclusively", "order": enriched}
     except HTTPException:
         raise
     except Exception as e:
@@ -144,7 +150,7 @@ def accept_pickup(order_id: str, payload: AssignDriverRequest):
 
 
 @router.post("/orders/{order_id}/confirm_pickup")
-def confirm_pickup(order_id: str, payload: PickupConfirmation):
+def confirm_pickup(order_id: str, payload: PickupConfirmation, background_tasks: BackgroundTasks):
     """
     Driver confirms garments collected at doorstep, generates the official Pickup Ticket
     and canonical QR Code identity for the order/bag, and persists it across the ecosystem.
@@ -193,6 +199,10 @@ def confirm_pickup(order_id: str, payload: PickupConfirmation):
             ticket=ticket,
             merged_snapshot=merged_snapshot,
         )
+        try:
+            background_tasks.add_task(push_service.notify_customer_order_status, supabase_client, updated_order)
+        except Exception as push_exc:
+            print(f"[DRIVER PICKUP PUSH NOTICE] {push_exc}")
         return {
             "success": True,
             "message": f"Pickup ticket {ticket['bag_tag']} & QR generated successfully",
@@ -227,7 +237,7 @@ def driver_trace_order(code: str):
 
 
 @router.post("/orders/{order_id}/start_delivery")
-def start_delivery(order_id: str, payload: Optional[AssignDriverRequest] = None):
+def start_delivery(order_id: str, background_tasks: BackgroundTasks, payload: Optional[AssignDriverRequest] = None):
     """Marks order OUT_FOR_DELIVERY and assigns rider exclusively."""
     _require_supabase()
     try:
@@ -256,7 +266,12 @@ def start_delivery(order_id: str, payload: Optional[AssignDriverRequest] = None)
                 update_data["driver_vehicle"] = payload.driver_vehicle
             
         res = supabase_client.table("orders").update(update_data).eq("id", order["id"]).execute()
-        return {"success": True, "message": "Order is out for delivery", "order": enrich_order_ticket(res.data[0])}
+        enriched = enrich_order_ticket(res.data[0])
+        try:
+            background_tasks.add_task(push_service.notify_customer_order_status, supabase_client, enriched)
+        except Exception as push_exc:
+            print(f"[DRIVER START DELIVERY PUSH NOTICE] {push_exc}")
+        return {"success": True, "message": "Order is out for delivery", "order": enriched}
     except HTTPException:
         raise
     except Exception as e:
@@ -264,7 +279,7 @@ def start_delivery(order_id: str, payload: Optional[AssignDriverRequest] = None)
 
 
 @router.post("/orders/{order_id}/verify_delivery")
-def verify_delivery(order_id: str, payload: VerifyDeliveryOtp):
+def verify_delivery(order_id: str, payload: VerifyDeliveryOtp, background_tasks: BackgroundTasks):
     """
     Verifies customer delivery OTP and completes delivery.
     """
@@ -287,10 +302,15 @@ def verify_delivery(order_id: str, payload: VerifyDeliveryOtp):
             "payment_status": "COMPLETED"
         }
         update_res = supabase_client.table("orders").update(update_data).eq("id", order["id"]).execute()
+        enriched = enrich_order_ticket(update_res.data[0] if update_res.data else order)
+        try:
+            background_tasks.add_task(push_service.notify_customer_order_status, supabase_client, enriched)
+        except Exception as push_exc:
+            print(f"[DRIVER DELIVERED PUSH NOTICE] {push_exc}")
         return {
             "success": True,
             "message": "Order delivered successfully! Payment confirmed.",
-            "order": enrich_order_ticket(update_res.data[0] if update_res.data else order)
+            "order": enriched
         }
     except HTTPException:
         raise

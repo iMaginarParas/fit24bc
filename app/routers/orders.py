@@ -6,6 +6,7 @@ from datetime import datetime, timezone
 from app.models.schemas import OrderCreate, OrderSchema, TrackingStep
 from app.database import MOCK_SERVICES, supabase_client
 from app.services.sms_service import sms_service
+from app.services.push_service import push_service
 from app.utils.qr_ticket import (
     enrich_order_ticket,
     enrich_orders_list,
@@ -167,6 +168,8 @@ def create_order(
     except Exception:
         new_order = {**created_order, "items": [i.model_dump() for i in payload.items]}
 
+    enriched_order = enrich_order_ticket(new_order)
+
     # Trigger SMS notification cleanly via BackgroundTasks
     try:
         user_phone = address_snap.get("phone") or ""
@@ -174,14 +177,24 @@ def create_order(
             background_tasks.add_task(
                 sms_service.send_order_confirmation,
                 user_phone,
-                new_order.get("order_number", order_id),
+                enriched_order.get("order_number", order_id),
                 payload.pickup_date,
                 payload.pickup_slot,
             )
     except Exception as e:
         print(f"SMS trigger error (non-critical): {e}")
 
-    return enrich_order_ticket(new_order)
+    # Alert Workshop App immediately via FCM push
+    try:
+        background_tasks.add_task(
+            push_service.notify_workshop_new_order,
+            supabase_client,
+            enriched_order,
+        )
+    except Exception as e:
+        print(f"Workshop push trigger error (non-critical): {e}")
+
+    return enriched_order
 
 
 @router.get("/trace")
@@ -358,5 +371,15 @@ def advance_order_status(
                 )
         except Exception as err:
             print(f"Delivery SMS notice (non-critical): {err}")
+
+    try:
+        updated_order = {**order, "status": next_status}
+        background_tasks.add_task(
+            push_service.notify_customer_order_status,
+            supabase_client,
+            updated_order,
+        )
+    except Exception as err:
+        print(f"Customer push trigger error (non-critical): {err}")
 
     return {"success": True, "new_status": next_status}

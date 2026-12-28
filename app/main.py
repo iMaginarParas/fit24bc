@@ -20,7 +20,8 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-from app.routers import catalog, orders, addresses, coupons, auth, maps, driver, vendor, admin
+from app.routers import catalog, orders, addresses, coupons, auth, maps, driver, vendor, admin, notifications
+from app.services.push_service import push_service
 from fastapi.staticfiles import StaticFiles
 from fastapi.responses import FileResponse, RedirectResponse
 import os
@@ -35,6 +36,7 @@ app.include_router(maps.router, prefix=settings.API_PREFIX)
 app.include_router(driver.router, prefix=settings.API_PREFIX)
 app.include_router(vendor.router, prefix=settings.API_PREFIX)
 app.include_router(admin.router, prefix=settings.API_PREFIX)
+app.include_router(notifications.router, prefix=settings.API_PREFIX)
 
 # Mount Admin Dashboard Web App (prefer bundled backend/admin for container deploys, else repo root ../admin)
 _bundled_admin = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "admin"))
@@ -69,4 +71,5 @@ def health():
         "service": "IRON 1 Backend",
         "database": db_status.get("mode", "unknown"),
         "supabase_reachable": db_status.get("supabase_reachable", False),
+        "fcm_configured": push_service.is_configured(),
     }

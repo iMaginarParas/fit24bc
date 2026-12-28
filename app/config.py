@@ -30,6 +30,10 @@ class Settings(BaseSettings):
     # Google Maps API Configuration
     GOOGLE_MAPS_API_KEY: Optional[str] = os.getenv("GOOGLE_MAPS_API_KEY", "")
 
+    # Firebase Cloud Messaging (Service Account JSON string or file path)
+    FIREBASE_SERVICE_ACCOUNT_JSON: Optional[str] = os.getenv("FIREBASE_SERVICE_ACCOUNT_JSON", None)
+    FIREBASE_SERVICE_ACCOUNT_PATH: Optional[str] = os.getenv("FIREBASE_SERVICE_ACCOUNT_PATH", None)
+
     class Config:
         env_file = ".env"
         extra = "allow"
