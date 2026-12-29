@@ -196,32 +196,24 @@ def get_vendor_available_drivers():
 
 @router.get("/metrics")
 def get_workshop_metrics():
-    """Returns workshop processing stats: items processed, revenue, express queues."""
+    """Returns live workshop processing stats from Supabase orders."""
     _require_supabase()
     try:
         res = supabase_client.table("orders").select("id, status, subtotal, total_amount, delivery_speed, created_at").execute()
         orders = res.data or []
 
-        total_revenue = sum(float(o.get("total_amount") or 0) for o in orders if o.get("status") == "DELIVERED")
+        delivered_orders = [o for o in orders if o.get("status") == "DELIVERED"]
+        total_revenue = sum(float(o.get("total_amount") or 0) for o in delivered_orders)
         active_orders = [o for o in orders if o.get("status") not in ["DELIVERED", "CANCELLED"]]
         express_count = len([o for o in active_orders if o.get("delivery_speed") == "EXPRESS"])
 
         return {
             "total_orders": len(orders),
             "active_orders": len(active_orders),
+            "delivered_orders": len(delivered_orders),
             "express_orders_pending": express_count,
             "revenue_delivered": round(total_revenue, 2),
-            "ironing_unit_status": "Operational",
-            "steam_pressure_bar": 4.5,
-            "average_processing_mins": 35
+            "ironing_unit_status": "Live"
         }
     except Exception as e:
-        return {
-            "total_orders": 12,
-            "active_orders": 5,
-            "express_orders_pending": 2,
-            "revenue_delivered": 4200.0,
-            "ironing_unit_status": "Operational",
-            "steam_pressure_bar": 4.5,
-            "average_processing_mins": 35
-        }
+        raise HTTPException(status_code=500, detail=str(e))

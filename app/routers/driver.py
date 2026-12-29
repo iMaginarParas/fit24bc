@@ -338,17 +338,37 @@ def register_driver_profile(payload: RegisterDriverProfile):
 
 @router.get("/stats")
 def get_driver_stats(driver_phone: Optional[str] = Query(None)):
-    """Returns today's trip stats, active count, and earnings summary."""
+    """Returns real trip stats, active count, and earnings summary for the rider."""
     _require_supabase()
     try:
-        all_orders = supabase_client.table("orders").select("id, status, total_amount, delivery_speed").execute()
+        all_orders = supabase_client.table("orders").select("id, status, total_amount, driver_phone, delivery_speed").execute()
         data = all_orders.data or []
-        
-        pickups_count = len([o for o in data if o.get("status") in ["PLACED", "PICKUP_SCHEDULED"]])
-        deliveries_count = len([o for o in data if o.get("status") == "OUT_FOR_DELIVERY"])
-        delivered_count = len([o for o in data if o.get("status") == "DELIVERED"])
+        my_digits = phone_last10(driver_phone) if driver_phone else ""
 
-        # Calculated mock payout (e.g. ₹40 per pickup/delivery trip)
+        pickups_count = 0
+        deliveries_count = 0
+        delivered_count = 0
+        for o in data:
+            assigned_raw = (o.get("driver_phone") or "").strip()
+            assigned_digits = phone_last10(assigned_raw)
+            st = o.get("status")
+            if my_digits:
+                matches_me = bool(assigned_digits and assigned_digits == my_digits)
+                if st == "DELIVERED":
+                    if matches_me:
+                        delivered_count += 1
+                    continue
+                if assigned_raw and not matches_me:
+                    continue
+            elif st == "DELIVERED":
+                delivered_count += 1
+                continue
+
+            if st == "PICKUP_SCHEDULED":
+                pickups_count += 1
+            elif st == "OUT_FOR_DELIVERY":
+                deliveries_count += 1
+
         total_earnings = delivered_count * 50
 
         return {
@@ -356,15 +376,7 @@ def get_driver_stats(driver_phone: Optional[str] = Query(None)):
             "active_deliveries": deliveries_count,
             "completed_today": delivered_count,
             "total_earnings": total_earnings,
-            "rating": 4.9,
             "online_status": True
         }
     except Exception as e:
-        return {
-            "active_pickups": 3,
-            "active_deliveries": 2,
-            "completed_today": 7,
-            "total_earnings": 350,
-            "rating": 4.9,
-            "online_status": True
-        }
+        raise HTTPException(status_code=500, detail=str(e))

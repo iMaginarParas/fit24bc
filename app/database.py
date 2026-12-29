@@ -472,32 +472,7 @@ def _build_seed_tables() -> Dict[str, List[Dict[str, Any]]]:
                 "created_at": "2026-10-10T09:00:00Z",
             },
         ],
-        "drivers": [
-            {
-                "id": "drv-9876543210",
-                "name": "Rajesh Kumar",
-                "phone": "+91 9876543210",
-                "vehicle": "Honda Activa (TS 09 EA 4122)",
-                "zone": "Hyd Metro Operations",
-                "franchise_id": "frn-hyd-01",
-                "status": "ONLINE",
-                "rating": 4.9,
-                "is_active": True,
-                "created_at": "2026-10-01T09:00:00Z",
-            },
-            {
-                "id": "drv-9351325466",
-                "name": "Mukesh Sharma",
-                "phone": "+91 9351325466",
-                "vehicle": "Hero Splendor (RJ 20 CS 1108)",
-                "zone": "Kota South & Anantpura",
-                "franchise_id": "frn-kot-01",
-                "status": "ONLINE",
-                "rating": 4.9,
-                "is_active": True,
-                "created_at": "2026-10-10T09:00:00Z",
-            },
-        ],
+        "drivers": [],
     }
 
 
