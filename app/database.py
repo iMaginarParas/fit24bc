@@ -354,124 +354,19 @@ SERVICE_OVERRIDES: Dict[str, Dict[str, Any]] = {}
 
 
 def _build_seed_tables() -> Dict[str, List[Dict[str, Any]]]:
-    orders_rows: List[Dict[str, Any]] = []
-    order_items_rows: List[Dict[str, Any]] = []
-    timeline_rows: List[Dict[str, Any]] = []
-
-    seed_orders = copy.deepcopy(MOCK_ORDERS)
-    seed_orders.append({
-        "id": "ord-1004",
-        "order_number": "IRN-9104",
-        "user_id": "demo-user",
-        "service_id": "steam_press",
-        "service_name": "Steam Iron",
-        "status": "PICKUP_SCHEDULED",
-        "pickup_date": "Today",
-        "pickup_slot": "04:00 PM - 06:00 PM",
-        "delivery_date": "Tomorrow",
-        "delivery_slot": "10:00 AM - 12:00 PM",
-        "delivery_speed": "EXPRESS",
-        "address_snapshot": MOCK_ADDRESSES[0],
-        "special_instructions": "Ring doorbell on arrival.",
-        "subtotal": 120.0,
-        "discount": 0.0,
-        "delivery_fee": 0.0,
-        "total_amount": 120.0,
-        "coupon_code": None,
-        "payment_method": "COD",
-        "payment_status": "PENDING",
-        "delivery_otp": "5914",
-        "driver_name": "Ramesh Kumar",
-        "driver_phone": "+91 98765 43210",
-        "driver_vehicle": "Honda Activa (TS 09 EA 4122)",
-        "created_at": "2026-10-08T09:00:00Z",
-        "items": [
-            {"item_id": "sp_m_shirt", "item_name": "Shirt", "quantity": 6, "unit_price": 12.0, "total_price": 72.0},
-            {"item_id": "sp_m_pants", "item_name": "Pants", "quantity": 4, "unit_price": 12.0, "total_price": 48.0},
-        ],
-    })
-
-    for o in seed_orders:
-        items = o.pop("items", [])
-        if o.get("status") in ("PICKED_UP", "STEAM_IRONING", "QUALITY_CHECK", "OUT_FOR_DELIVERY", "DELIVERED"):
-            suffix = o["order_number"].split("-")[-1]
-            bag_tag = f"BAG-{suffix}"
-            qr_code = f"IRON1|BAG:{bag_tag}|ORD:{o['order_number']}"
-            o["bag_tag"] = bag_tag
-            o["qr_code"] = qr_code
-            o["picked_up_count"] = sum(i.get("quantity", 1) for i in items)
-            o["picked_up_at"] = o.get("created_at")
-            timeline_rows.append({
-                "id": str(uuid.uuid4()),
-                "order_id": o["id"],
-                "status": "PICKED_UP",
-                "title": f"Pickup Ticket Generated ({bag_tag})",
-                "description": f"QR Identity {qr_code} • {o['picked_up_count']} garments collected",
-                "changed_by": o.get("driver_name") or "RIDER",
-                "created_at": o.get("created_at"),
-            })
-        orders_rows.append(o)
-        for it in items:
-            order_items_rows.append({
-                "id": str(uuid.uuid4()),
-                "order_id": o["id"],
-                **it,
-            })
-
     return {
         "services": copy.deepcopy(MOCK_SERVICES),
         "categories": copy.deepcopy(MOCK_CATEGORIES),
         "items": copy.deepcopy(MOCK_ITEMS),
         "coupons": copy.deepcopy(MOCK_COUPONS),
-        "addresses": copy.deepcopy(MOCK_ADDRESSES),
-        "orders": orders_rows,
-        "order_items": order_items_rows,
-        "order_timeline": timeline_rows,
+        "addresses": [],
+        "orders": [],
+        "order_items": [],
+        "order_timeline": [],
         "profiles": [],
         "coupon_usages": [],
         "device_tokens": [],
-        "franchises": [
-            {
-                "id": "frn-hyd-01",
-                "franchise_code": "FRN-HYD-01",
-                "name": "IRON 1 Jubilee Hills Flagship Hub",
-                "owner_name": "Suresh Naidu",
-                "owner_phone": "+91 93513 25466",
-                "owner_email": "hyd.jubilee@iron1.in",
-                "city": "Hyderabad",
-                "zone": "Jubilee & Banjara Hills",
-                "pincode": "500033",
-                "address": "Plot 18, Road No. 36, Jubilee Hills, Hyderabad",
-                "tier": "COCO_HUB",
-                "status": "ACTIVE",
-                "royalty_percent": 10.0,
-                "setup_fee": 350000.0,
-                "monthly_capacity_pieces": 25000,
-                "linked_hub_id": "HUB-HYD-CENTRAL",
-                "notes": "Primary Company-Owned Workshop & Steam Pressing Facility",
-                "created_at": "2026-10-01T09:00:00Z",
-            },
-            {
-                "id": "frn-kot-01",
-                "franchise_code": "FRN-KOT-01",
-                "name": "IRON 1 Kota Anantpura Partner Hub",
-                "owner_name": "Sunil Sharma",
-                "owner_phone": "+91 83106 38457",
-                "owner_email": "kota.hub@iron1.in",
-                "city": "Kota",
-                "zone": "Anantpura & Talwandi",
-                "pincode": "324005",
-                "address": "C-212, Om Enclave, Near Toyota Showroom, Anantpura, Kota",
-                "tier": "FLAGSHIP_HUB",
-                "status": "ACTIVE",
-                "royalty_percent": 12.0,
-                "setup_fee": 250000.0,
-                "monthly_capacity_pieces": 15000,
-                "linked_hub_id": "HUB-KOT-01",
-                "notes": "Regional Franchise Partner Outlet",
-                "created_at": "2026-10-10T09:00:00Z",
-            },
-        ],
+        "franchises": [],
         "drivers": [],
     }
 

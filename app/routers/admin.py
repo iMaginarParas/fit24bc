@@ -56,7 +56,7 @@ class FranchisePayload(BaseModel):
     royalty_percent: float = 12.0
     setup_fee: float = 250000.0
     monthly_capacity_pieces: int = 15000
-    linked_hub_id: Optional[str] = "HUB-HYD-CENTRAL"
+    linked_hub_id: Optional[str] = None
     notes: Optional[str] = ""
 
 
@@ -109,7 +109,7 @@ def get_admin_overview():
             "total_revenue": round(total_revenue, 2),
             "total_customers": total_customers,
             "active_riders_online": active_riders_online,
-            "active_workshop_hubs": max(1, len(active_franchises)),
+            "active_workshop_hubs": len(active_franchises),
             "total_franchises": len(all_franchises),
             "active_franchises_count": len(active_franchises),
             "status_breakdown": status_counts,
@@ -124,7 +124,7 @@ def get_admin_overview():
             "total_revenue": 0.0,
             "total_customers": 0,
             "active_riders_online": 0,
-            "active_workshop_hubs": 1,
+            "active_workshop_hubs": 0,
             "total_franchises": 0,
             "active_franchises_count": 0,
             "status_breakdown": {}
@@ -308,36 +308,64 @@ def remove_registered_driver(driver_id: str):
 
 @router.get("/hubs")
 def get_workshop_hubs():
-    """Returns workshop processing hubs with live machinery & queue data from real database orders."""
+    """Returns live workshop hubs derived from registered Franchises and real database orders."""
     _require_supabase()
     try:
-        orders_res = supabase_client.table("orders").select("id, status, items:order_items(quantity)").execute()
+        fr_res = exec_with_table_fallback(
+            supabase_client,
+            "franchises",
+            lambda t: t.select("*").order("created_at", desc=True).execute(),
+        )
+        franchises = fr_res.data or []
+        if not franchises:
+            return []
+
+        orders_res = (
+            supabase_client.table("orders")
+            .select("id, status, picked_up_count, address_snapshot, items:order_items(quantity)")
+            .execute()
+        )
         all_orders = orders_res.data or []
 
-        in_pressing = len([o for o in all_orders if o.get("status") in ["PICKED_UP", "STEAM_IRONING"]])
-        in_qc = len([o for o in all_orders if o.get("status") == "QUALITY_CHECK"])
-        ready_dispatch = len([o for o in all_orders if o.get("status") == "OUT_FOR_DELIVERY"])
+        hubs = []
+        for fr in franchises:
+            city_l = (fr.get("city") or "").strip().lower()
+            pincode = (fr.get("pincode") or "").strip()
+            matched = []
+            for o in all_orders:
+                snap = o.get("address_snapshot") or {}
+                o_pin = (snap.get("pincode") or "").strip()
+                o_city = (snap.get("city") or "").strip().lower()
+                if (pincode and o_pin == pincode) or (city_l and city_l in o_city):
+                    matched.append(o)
 
-        total_pieces = 0
-        for o in all_orders:
-            for it in (o.get("items") or []):
-                total_pieces += int(it.get("quantity") or 1)
+            total_pieces = 0
+            for o in matched:
+                if o.get("picked_up_count"):
+                    total_pieces += int(o.get("picked_up_count") or 0)
+                else:
+                    for it in (o.get("items") or []):
+                        total_pieces += int(it.get("quantity") or 0)
 
-        hub = {
-            "id": "HUB-HYD-CENTRAL",
-            "name": "Central Steam Pressing & QC Facility",
-            "address": "Jubilee Hills Central Processing Workshop, Hyderabad",
-            "manager": "Workshop Operations Desk",
-            "status": "OPERATIONAL" if (len(all_orders) > 0) else "READY",
-            "steam_pressure_bar": 4.5,
-            "units_installed": 4,
-            "in_pressing": in_pressing,
-            "in_qc": in_qc,
-            "ready_dispatch": ready_dispatch,
-            "daily_capacity_pieces": 500,
-            "pieces_processed_today": total_pieces or (len(all_orders) * 3)
-        }
-        return [hub]
+            monthly_cap = int(fr.get("monthly_capacity_pieces") or 15000)
+            owner_name = (fr.get("owner_name") or "").strip()
+            owner_phone = (fr.get("owner_phone") or "").strip()
+            manager_label = f"{owner_name} ({owner_phone})" if (owner_name and owner_phone) else (owner_name or owner_phone or "Partner Desk")
+
+            hubs.append({
+                "id": fr.get("linked_hub_id") or fr.get("franchise_code") or fr.get("id"),
+                "name": fr.get("name") or "Workshop Hub",
+                "address": (fr.get("address") or "").strip() or f"{fr.get('zone') or ''}, {fr.get('city') or ''}".strip(", "),
+                "manager": manager_label,
+                "status": fr.get("status") or "ACTIVE",
+                "in_pressing": len([o for o in matched if o.get("status") in ["PICKED_UP", "STEAM_IRONING"]]),
+                "in_qc": len([o for o in matched if o.get("status") == "QUALITY_CHECK"]),
+                "ready_dispatch": len([o for o in matched if o.get("status") == "OUT_FOR_DELIVERY"]),
+                "orders_matched": len(matched),
+                "daily_capacity_pieces": max(1, monthly_cap // 30),
+                "pieces_processed_today": total_pieces,
+            })
+        return hubs
     except Exception as e:
         print(f"[ADMIN GET HUBS ERROR] {e}")
         return []

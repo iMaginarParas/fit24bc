@@ -78,7 +78,6 @@ def upsert_driver_directory(
         "vehicle": (vehicle or "Motorcycle").strip(),
         "zone": (zone or "Metro Operations").strip(),
         "status": status or "ONLINE",
-        "rating": 4.9,
         "is_active": True,
         "updated_at": now_iso,
     }
@@ -141,7 +140,7 @@ def get_merged_drivers(supabase_client: Any, all_orders: Optional[List[Dict[str,
                 "franchise_id": d.get("franchise_id"),
                 "status": d.get("status") or "ONLINE",
                 "active_tasks": 0,
-                "rating": float(d.get("rating") or 4.9),
+                "rating": float(d["rating"]) if d.get("rating") is not None else None,
                 "today_earnings": 0,
                 "completed_trips": 0,
                 "is_active": True,
@@ -180,7 +179,7 @@ def get_merged_drivers(supabase_client: Any, all_orders: Optional[List[Dict[str,
                 "franchise_id": None,
                 "status": "OFFLINE",
                 "active_tasks": 0,
-                "rating": 4.9,
+                "rating": None,
                 "today_earnings": 0,
                 "completed_trips": 0,
                 "is_active": True,
@@ -194,8 +193,7 @@ def get_merged_drivers(supabase_client: Any, all_orders: Optional[List[Dict[str,
             entry["status"] = "ONLINE"
         elif st == "DELIVERED":
             entry["completed_trips"] += 1
-            amt = float(o.get("total_amount") or 0)
-            entry["today_earnings"] += int(amt * 0.1) or 40
+            entry["today_earnings"] += 50
 
     # 3. Profiles explicitly labeled with Driver role
     try:
@@ -215,7 +213,7 @@ def get_merged_drivers(supabase_client: Any, all_orders: Optional[List[Dict[str,
                         "franchise_id": None,
                         "status": "ONLINE",
                         "active_tasks": 0,
-                        "rating": 5.0,
+                        "rating": None,
                         "today_earnings": 0,
                         "completed_trips": 0,
                         "is_active": True,

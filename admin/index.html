@@ -69,7 +69,7 @@
       </form>
 
       <div class="auth-footer">
-        <span>Protected by IRON 1 Security Protocol • v1.0.0</span>
+        <span>Protected by IRON 1 Security Protocol</span>
       </div>
     </div>
   </div>
@@ -118,7 +118,7 @@
         <span class="pulse-dot"></span>
         <span>Ecosystem Online</span>
       </div>
-      <span style="font-size: 11px; color: var(--text-subtle);">v1.0.0</span>
+      <span style="font-size: 11px; color: var(--text-subtle);">Live Sync</span>
     </div>
   </aside>
 
@@ -215,7 +215,7 @@
               </div>
             </div>
             <div class="kpi-value" id="kpiRiders">0</div>
-            <div class="kpi-subtext">Online in Hyderabad zones</div>
+            <div class="kpi-subtext">Registered active riders</div>
           </div>
 
           <div class="kpi-card hubs">
@@ -225,8 +225,8 @@
                 <i class="fa-solid fa-industry"></i>
               </div>
             </div>
-            <div class="kpi-value" id="kpiHubs">1</div>
-            <div class="kpi-subtext">4.5 Bar German vacuum steam units</div>
+            <div class="kpi-value" id="kpiHubs">0</div>
+            <div class="kpi-subtext">Active franchise &amp; workshop hubs</div>
           </div>
 
           <div class="kpi-card" style="border-left: 4px solid #10b981;">
@@ -271,11 +271,11 @@
             <div class="eco-stats-row">
               <span class="label">Release Binary:</span>
               <span class="val" style="color: var(--status-delivered);"><i class="fa-brands fa-android"></i>
-                IRON1-release.apk (68.6 MB)</span>
+                IRON1-release.apk / .aab (v1.0.3)</span>
             </div>
             <div class="eco-stats-row">
-              <span class="label">Doorstep Slots:</span>
-              <span class="val">10 AM - 12 PM • 2 PM - 4 PM</span>
+              <span class="label">Notifications:</span>
+              <span class="val">FCM Live Order Status Push</span>
             </div>
           </div>
 
@@ -292,21 +292,21 @@
               </div>
             </div>
             <p style="font-size: 13px; color: var(--text-muted); margin-bottom: 16px;">
-              Doorstep garment collection, bag tagging, Google Maps turn-by-turn navigation, customer phone dialer, and
+              Doorstep garment collection, bag QR tagging, Google Maps turn-by-turn navigation, customer dialer, and
               4-digit Delivery OTP verification.
             </p>
             <div class="eco-stats-row">
               <span class="label">App Package:</span>
-              <span class="val">com.iron1.driver</span>
+              <span class="val">com.iron1.driver.iron_driver</span>
             </div>
             <div class="eco-stats-row">
               <span class="label">Release Binary:</span>
               <span class="val" style="color: var(--status-delivered);"><i class="fa-brands fa-android"></i>
-                IRON1-Driver-release.apk (51.9 MB)</span>
+                IRON1-Driver-arm64-release.apk / .aab (v1.0.4)</span>
             </div>
             <div class="eco-stats-row">
-              <span class="label">Security Protection:</span>
-              <span class="val">Mandatory Delivery OTP</span>
+              <span class="label">Security &amp; Alerts:</span>
+              <span class="val">Mandatory OTP • FCM Pickup Ring</span>
             </div>
           </div>
 
@@ -323,21 +323,21 @@
               </div>
             </div>
             <p style="font-size: 13px; color: var(--text-muted); margin-bottom: 16px;">
-              Workshop stage Kanban: Pressing unit queue, crease inspection, hanger bagging checklist, rider assignment,
-              and machinery monitoring.
+              Workshop stage Kanban: New bookings, QR bag tracing, pressing queue, crease inspection, rider assignment,
+              and live throughput metrics.
             </p>
             <div class="eco-stats-row">
               <span class="label">App Package:</span>
-              <span class="val">com.iron1.vendor</span>
+              <span class="val">com.iron1.vendor.iron_vendor</span>
             </div>
             <div class="eco-stats-row">
               <span class="label">Release Binary:</span>
               <span class="val" style="color: var(--status-delivered);"><i class="fa-brands fa-android"></i>
-                IRON1-Vendor-release.apk (51.7 MB)</span>
+                IRON1-Vendor-release.apk / .aab (v1.0.4)</span>
             </div>
             <div class="eco-stats-row">
-              <span class="label">German Steam Pressure:</span>
-              <span class="val">4.5 Bar (Zero Fabric Shine)</span>
+              <span class="label">Order Lifecycle:</span>
+              <span class="val">Live Pickup → Pressing → Dispatch</span>
             </div>
           </div>
 
@@ -437,8 +437,7 @@
         <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px;">
           <div>
             <h2 style="font-size: 18px; font-weight: 700; color: #fff;">Workshop Processing Hubs</h2>
-            <p style="font-size: 13px; color: var(--text-muted);">Machinery health, German vacuum steam pressure, and
-              daily piece throughput.</p>
+            <p style="font-size: 13px; color: var(--text-muted);">Live hub queue load, dispatch readiness, and capacity utilization from active franchises and orders.</p>
           </div>
         </div>
 
@@ -660,9 +659,9 @@
       <div class="modal-header">
         <div>
           <h3 style="font-size: 16px; font-weight: 700; color: #fff;">Manage Order <span id="modalOrderNumber"
-              style="color: var(--brand-cyan);">IRN-00000</span></h3>
+              style="color: var(--brand-cyan);">—</span></h3>
           <div style="font-size: 12px; color: var(--text-muted); margin-top: 2px;">Delivery OTP: <strong
-              id="modalOtpDisplay" style="color: #fbbf24; letter-spacing: 2px;">4821</strong></div>
+              id="modalOtpDisplay" style="color: #fbbf24; letter-spacing: 2px;">—</strong></div>
         </div>
         <button class="close-modal-btn"
           style="background: none; border: none; color: var(--text-muted); font-size: 18px; cursor: pointer;">
@@ -820,21 +819,21 @@
           <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px;">
             <div class="form-group">
               <label>Rider Full Name *:</label>
-              <input type="text" class="form-control" id="drvModalName" placeholder="e.g. Vikram Rathore" required>
+              <input type="text" class="form-control" id="drvModalName" placeholder="Enter rider full name" required>
             </div>
             <div class="form-group">
               <label>Mobile Number (for Driver App login) *:</label>
-              <input type="text" class="form-control" id="drvModalPhone" placeholder="+91 9876543210" required>
+              <input type="text" class="form-control" id="drvModalPhone" placeholder="10-digit mobile number" required>
             </div>
           </div>
           <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px;">
             <div class="form-group">
               <label>Vehicle Details *:</label>
-              <input type="text" class="form-control" id="drvModalVehicle" placeholder="e.g. Honda Activa (RJ 20 XX 1234)" required>
+              <input type="text" class="form-control" id="drvModalVehicle" placeholder="Vehicle &amp; registration number" required>
             </div>
             <div class="form-group">
               <label>Operational Zone:</label>
-              <input type="text" class="form-control" id="drvModalZone" placeholder="e.g. Kota South & Anantpura">
+              <input type="text" class="form-control" id="drvModalZone" placeholder="City / delivery zone">
             </div>
           </div>
           <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px;">
@@ -879,11 +878,11 @@
           <div style="display: grid; grid-template-columns: 2fr 1fr; gap: 12px;">
             <div class="form-group">
               <label>Franchise / Outlet Name *:</label>
-              <input type="text" class="form-control" id="frModalName" placeholder="e.g. IRON 1 Talwandi Express Hub" required>
+              <input type="text" class="form-control" id="frModalName" placeholder="Enter franchise hub name" required>
             </div>
             <div class="form-group">
               <label>Franchise Code:</label>
-              <input type="text" class="form-control" id="frModalCode" placeholder="Auto (e.g. FRN-KOT-02)">
+              <input type="text" class="form-control" id="frModalCode" placeholder="Auto-generated if blank">
             </div>
           </div>
 
@@ -894,26 +893,26 @@
             </div>
             <div class="form-group">
               <label>Owner Mobile *:</label>
-              <input type="text" class="form-control" id="frModalPhone" placeholder="+91 98..." required>
+              <input type="text" class="form-control" id="frModalPhone" placeholder="10-digit mobile number" required>
             </div>
             <div class="form-group">
               <label>Owner Email:</label>
-              <input type="email" class="form-control" id="frModalEmail" placeholder="partner@iron1.in">
+              <input type="email" class="form-control" id="frModalEmail" placeholder="partner@domain.com">
             </div>
           </div>
 
           <div style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 12px;">
             <div class="form-group">
               <label>City *:</label>
-              <input type="text" class="form-control" id="frModalCity" placeholder="e.g. Kota" required>
+              <input type="text" class="form-control" id="frModalCity" placeholder="City" required>
             </div>
             <div class="form-group">
               <label>Zone / Territory *:</label>
-              <input type="text" class="form-control" id="frModalZone" placeholder="e.g. Anantpura" required>
+              <input type="text" class="form-control" id="frModalZone" placeholder="Territory / Zone" required>
             </div>
             <div class="form-group">
               <label>Coverage Pincode:</label>
-              <input type="text" class="form-control" id="frModalPincode" placeholder="e.g. 324005">
+              <input type="text" class="form-control" id="frModalPincode" placeholder="6-digit pincode">
             </div>
           </div>
 

@@ -518,7 +518,7 @@ async function loadOverview() {
     active_orders_count: activeOrders,
     express_orders_count: expressOrders,
     active_riders_online: activeDrivers.size,
-    active_workshop_hubs: 1
+    active_workshop_hubs: allFranchises.filter(f => f.status === 'ACTIVE').length
   });
 }
 
@@ -535,8 +535,8 @@ function renderOverview(data) {
   if (ordEl) ordEl.innerText = data.total_orders || 0;
   if (actEl) actEl.innerText = data.active_orders_count || 0;
   if (expEl) expEl.innerText = data.express_orders_count || 0;
-  if (ridEl) ridEl.innerText = data.active_riders_online || allDrivers.length || 0;
-  if (hubEl) hubEl.innerText = data.active_workshop_hubs || 1;
+  if (ridEl) ridEl.innerText = data.active_riders_online ?? allDrivers.length ?? 0;
+  if (hubEl) hubEl.innerText = data.active_workshop_hubs ?? allFranchises.filter(f => f.status === 'ACTIVE').length ?? 0;
   if (frEl) frEl.innerText = data.active_franchises_count ?? allFranchises.filter(f => f.status === 'ACTIVE').length;
 }
 
@@ -567,7 +567,6 @@ async function loadDrivers() {
           zone: 'Metro Operations',
           status: 'OFFLINE',
           active_tasks: 0,
-          rating: 4.9,
           today_earnings: 0,
           completed_trips: 0
         };
@@ -578,7 +577,7 @@ async function loadDrivers() {
         driverMap[key].status = 'ONLINE';
       } else if (o.status === 'DELIVERED') {
         driverMap[key].completed_trips++;
-        driverMap[key].today_earnings += Math.round(parseFloat(o.total_amount || 0) * 0.1) || 50;
+        driverMap[key].today_earnings += 50;
       }
     });
 
@@ -668,7 +667,7 @@ function applySelectedDriverToOrderModal() {
   }
 }
 
-// 4. Real Workshop Processing Hubs (Computed from Live Orders in Real Database)
+// 4. Live Workshop Processing Hubs (Derived from Real Franchises & Orders)
 async function loadHubs() {
   const container = document.getElementById('hubsGrid');
   if (!container) return;
@@ -679,69 +678,83 @@ async function loadHubs() {
     if (res.ok) hubs = await res.json();
   } catch (_) {}
 
-  // Compute live queue metrics directly from real orders in database
-  if (!hubs || hubs.length === 0) {
-    const inPressing = allOrders.filter(o => ['PICKED_UP', 'STEAM_IRONING'].includes(o.status)).length;
-    const inQc = allOrders.filter(o => o.status === 'QUALITY_CHECK').length;
-    const readyDispatch = allOrders.filter(o => o.status === 'OUT_FOR_DELIVERY').length;
-
-    let totalPieces = 0;
-    allOrders.forEach(o => {
-      (o.items || []).forEach(it => {
-        totalPieces += parseInt(it.quantity || 1);
+  // Derive hub queue stats from real franchises + orders only when API hubs aren't returned
+  if ((!hubs || hubs.length === 0) && Array.isArray(allFranchises) && allFranchises.length > 0) {
+    hubs = allFranchises.map(fr => {
+      const cityL = (fr.city || '').trim().toLowerCase();
+      const pin = (fr.pincode || '').trim();
+      const matched = allOrders.filter(o => {
+        const snap = o.address_snapshot || {};
+        const oPin = (snap.pincode || '').trim();
+        const oCity = (snap.city || '').trim().toLowerCase();
+        return (pin && oPin === pin) || (cityL && oCity.includes(cityL));
       });
+      const totalPieces = matched.reduce((acc, o) => {
+        if (o.picked_up_count) return acc + Number(o.picked_up_count);
+        return acc + (o.items || []).reduce((s, it) => s + parseInt(it.quantity || 0, 10), 0);
+      }, 0);
+      return {
+        id: fr.linked_hub_id || fr.franchise_code || fr.id,
+        name: fr.name,
+        address: fr.address || `${fr.zone || ''}, ${fr.city || ''}`.replace(/^,\s*/, ''),
+        manager: fr.owner_phone ? `${fr.owner_name || 'Partner'} (${fr.owner_phone})` : (fr.owner_name || 'Partner Desk'),
+        status: fr.status || 'ACTIVE',
+        in_pressing: matched.filter(o => ['PICKED_UP', 'STEAM_IRONING'].includes(o.status)).length,
+        in_qc: matched.filter(o => o.status === 'QUALITY_CHECK').length,
+        ready_dispatch: matched.filter(o => o.status === 'OUT_FOR_DELIVERY').length,
+        daily_capacity_pieces: Math.max(1, Math.round((fr.monthly_capacity_pieces || 15000) / 30)),
+        pieces_processed_today: totalPieces
+      };
     });
+  }
 
-    hubs = [{
-      id: 'HUB-HYD-CENTRAL',
-      name: 'Central Steam Pressing & Quality Hub',
-      address: 'Jubilee Hills Central Processing Workshop, Hyderabad',
-      manager: 'Workshop Operations Desk (+91 93513 25466)',
-      status: allOrders.length > 0 ? 'OPERATIONAL' : 'ONLINE',
-      steam_pressure_bar: 4.5,
-      in_pressing: inPressing,
-      in_qc: inQc,
-      ready_dispatch: readyDispatch,
-      daily_capacity_pieces: 500,
-      pieces_processed_today: totalPieces || (allOrders.length * 3)
-    }];
+  if (!hubs || hubs.length === 0) {
+    container.innerHTML = `
+      <div style="grid-column: 1 / -1; text-align: center; padding: 48px 24px; background: rgba(255, 255, 255, 0.02); border: 1px dashed var(--border-color); border-radius: var(--radius-md);">
+        <i class="fa-solid fa-industry" style="font-size: 32px; color: var(--text-muted); margin-bottom: 12px; display: block;"></i>
+        <div style="font-weight: 700; color: #fff; font-size: 15px;">No Active Workshop Hubs Configured</div>
+        <div style="font-size: 12px; color: var(--text-muted); margin-top: 4px;">Onboard a Franchise Partner under the Franchise Model tab to view real-time hub throughput.</div>
+      </div>
+    `;
+    return;
   }
 
   container.innerHTML = hubs.map(h => {
-    const capacity = h.daily_capacity_pieces || 500;
-    const pct = Math.min(100, Math.round(((h.pieces_processed_today || 0) / capacity) * 100));
+    const capacity = Number(h.daily_capacity_pieces || 0);
+    const pieces = Number(h.pieces_processed_today || 0);
+    const pct = capacity > 0 ? Math.min(100, Math.round((pieces / capacity) * 100)) : 0;
 
     return `
       <div class="hub-card">
         <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 12px;">
           <div>
-            <div style="font-size: 11px; font-weight: 800; color: var(--brand-cyan);">${h.id}</div>
-            <div style="font-size: 16px; font-weight: 700; color: #fff; margin-top: 2px;">${h.name}</div>
-            <div style="font-size: 12px; color: var(--text-muted); margin-top: 2px;">${h.address}</div>
+            <div style="font-size: 11px; font-weight: 800; color: var(--brand-cyan);">${escapeHtml(h.id)}</div>
+            <div style="font-size: 16px; font-weight: 700; color: #fff; margin-top: 2px;">${escapeHtml(h.name)}</div>
+            <div style="font-size: 12px; color: var(--text-muted); margin-top: 2px;">${escapeHtml(h.address || 'Territory address not specified')}</div>
           </div>
           <span style="background: rgba(16, 185, 129, 0.15); color: var(--status-delivered); padding: 4px 10px; border-radius: 999px; font-size: 11px; font-weight: 700;">
-            ${h.status}
+            ${escapeHtml(h.status || 'ACTIVE')}
           </span>
         </div>
 
         <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin: 16px 0;">
           <div style="background: rgba(255, 255, 255, 0.04); padding: 10px; border-radius: var(--radius-sm); text-align: center;">
             <div style="font-size: 11px; color: var(--text-muted);">In Pressing</div>
-            <div style="font-size: 18px; font-weight: 800; color: var(--status-pressing);">${h.in_pressing}</div>
+            <div style="font-size: 18px; font-weight: 800; color: var(--status-pressing);">${h.in_pressing || 0}</div>
           </div>
           <div style="background: rgba(255, 255, 255, 0.04); padding: 10px; border-radius: var(--radius-sm); text-align: center;">
             <div style="font-size: 11px; color: var(--text-muted);">QC Check</div>
-            <div style="font-size: 18px; font-weight: 800; color: var(--status-qc);">${h.in_qc}</div>
+            <div style="font-size: 18px; font-weight: 800; color: var(--status-qc);">${h.in_qc || 0}</div>
           </div>
           <div style="background: rgba(255, 255, 255, 0.04); padding: 10px; border-radius: var(--radius-sm); text-align: center;">
             <div style="font-size: 11px; color: var(--text-muted);">Dispatch</div>
-            <div style="font-size: 18px; font-weight: 800; color: var(--status-delivered);">${h.ready_dispatch}</div>
+            <div style="font-size: 18px; font-weight: 800; color: var(--status-delivered);">${h.ready_dispatch || 0}</div>
           </div>
         </div>
 
         <div>
           <div style="display: flex; justify-content: space-between; font-size: 12px; color: var(--text-muted);">
-            <span>Daily Capacity Utilization (${h.pieces_processed_today} / ${capacity} pcs)</span>
+            <span>Itemized Garments (${pieces} / ${capacity} daily cap)</span>
             <span style="font-weight: 700; color: #fff;">${pct}%</span>
           </div>
           <div class="gauge-bar">
@@ -750,9 +763,9 @@ async function loadHubs() {
         </div>
 
         <div style="display: flex; justify-content: space-between; align-items: center; border-top: 1px solid var(--border-color); padding-top: 12px; margin-top: 12px; font-size: 12px;">
-          <div style="color: var(--text-muted);">Manager: <strong style="color: #fff;">${h.manager}</strong></div>
+          <div style="color: var(--text-muted);">Manager: <strong style="color: #fff;">${escapeHtml(h.manager || 'Not assigned')}</strong></div>
           <div style="background: rgba(37, 99, 235, 0.15); color: #60a5fa; padding: 4px 8px; border-radius: 6px; font-weight: 700;">
-            <i class="fa-solid fa-gauge-high"></i> ${h.steam_pressure_bar} Bar Steam
+            ${h.orders_matched !== undefined ? `${h.orders_matched} Orders` : 'Live Hub'}
           </div>
         </div>
       </div>
